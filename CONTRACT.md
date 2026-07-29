@@ -10,8 +10,9 @@ word "Depop", its logo, or its imagery anywhere in this repo.
 
 - Vite 5 + React 18 + TypeScript, `react-router-dom` (HashRouter), `lucide-react` icons.
 - Hand-rolled CSS (plain .css files, CSS variables). No Tailwind, no UI kits.
-- Only deps allowed: `react`, `react-dom`, `react-router-dom`, `lucide-react` (+ dev:
-  vite, @vitejs/plugin-react, typescript, @types/react, @types/react-dom). NO OTHERS.
+- Only deps allowed: `react`, `react-dom`, `react-router-dom`, `lucide-react`,
+  `@supabase/supabase-js` (+ dev: vite, @vitejs/plugin-react, typescript, @types/react,
+  @types/react-dom). NO OTHERS.
 - Verify with `npx tsc --noEmit` (screen agents) and `npm run build` (integrate agent).
 - Vite `base: './'` so GitHub Pages works.
 

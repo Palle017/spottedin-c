@@ -1,9 +1,12 @@
 import SearchBar from '../components/SearchBar'
 import ProductCard from '../components/ProductCard'
-import { listings, user } from '../data/mock'
+import { user } from '../data/mock'
+import { useListings } from '../lib/useListings'
 import './home.css'
 
 export default function Home() {
+  const { listings, loading } = useListings()
+
   return (
     <div className="home">
       <div className="home-search">
@@ -21,9 +24,11 @@ export default function Home() {
       </div>
 
       <div className="home-grid">
-        {listings.map((listing) => (
-          <ProductCard key={listing.id} listing={listing} />
-        ))}
+        {loading
+          ? Array.from({ length: 8 }).map((_, i) => (
+              <div className="home-skeleton" key={i} />
+            ))
+          : listings.map((listing) => <ProductCard key={listing.id} listing={listing} />)}
       </div>
     </div>
   )
