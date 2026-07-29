@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
 import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import BottomNav from './components/BottomNav'
+import { supabase } from './lib/supabase'
 import Home from './pages/Home'
 import Discover from './pages/Discover'
 import Sell from './pages/Sell'
@@ -21,6 +23,16 @@ function HomeGate() {
 function AppShell() {
   const location = useLocation()
   const hideNav = location.pathname === '/sell' || location.pathname.startsWith('/onboarding')
+
+  useEffect(() => {
+    // one lightweight open-ping per browser session; anon insert-only, never blocks the UI
+    if (sessionStorage.getItem('spotted_open_logged')) return
+    sessionStorage.setItem('spotted_open_logged', '1')
+    supabase
+      .from('app_opens')
+      .insert({ ua: navigator.userAgent.slice(0, 300), path: window.location.hash.slice(1) || '/' })
+      .then(() => undefined, () => undefined)
+  }, [])
 
   return (
     <div className="app-shell">
