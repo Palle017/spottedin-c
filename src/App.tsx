@@ -25,14 +25,21 @@ function AppShell() {
   const hideNav = location.pathname === '/sell' || location.pathname.startsWith('/onboarding')
 
   useEffect(() => {
-    // one lightweight open-ping per browser session; anon insert-only, never blocks the UI
-    if (sessionStorage.getItem('spotted_open_logged')) return
-    sessionStorage.setItem('spotted_open_logged', '1')
+    // one screen-ping per route change; anon insert-only, never blocks the UI
+    let sid = sessionStorage.getItem('spotted_sid')
+    if (!sid) {
+      sid = Math.random().toString(36).slice(2, 12)
+      sessionStorage.setItem('spotted_sid', sid)
+    }
     supabase
       .from('app_opens')
-      .insert({ ua: navigator.userAgent.slice(0, 300), path: window.location.hash.slice(1) || '/' })
+      .insert({
+        ua: navigator.userAgent.slice(0, 300),
+        path: location.pathname,
+        session_id: sid,
+      })
       .then(() => undefined, () => undefined)
-  }, [])
+  }, [location.pathname])
 
   return (
     <div className="app-shell">
