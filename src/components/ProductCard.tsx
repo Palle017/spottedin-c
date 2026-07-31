@@ -1,5 +1,7 @@
+import { Link } from 'react-router-dom'
 import { Heart } from 'lucide-react'
 import type { Listing } from '../data/mock'
+import { useAppState } from '../lib/appState'
 import './ProductCard.css'
 
 type ProductCardProps = {
@@ -11,15 +13,25 @@ function formatInr(value: number) {
 }
 
 export default function ProductCard({ listing }: ProductCardProps) {
-  const { brand, size, price, originalPrice, likes, img } = listing
+  const { id, brand, size, price, originalPrice, likes, img } = listing
+  const { toggleLike, isLiked, likeCountFor } = useAppState()
+  const liked = isLiked(id)
 
   return (
-    <div className="product-card">
+    <Link to={`/p/${id}`} className="product-card">
       <div className="product-card-image-wrap">
         <img src={img} alt={brand} loading="lazy" />
-        <button className="product-card-like" aria-label="Like">
-          <Heart size={20} />
-          <span>{likes}</span>
+        <button
+          className="product-card-like"
+          aria-label="Like"
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            toggleLike(id)
+          }}
+        >
+          <Heart size={20} fill={liked ? 'var(--accent)' : 'none'} color={liked ? 'var(--accent)' : 'currentColor'} />
+          <span>{liked ? likeCountFor(listing) : likes}</span>
         </button>
       </div>
       <div className="product-card-info">
@@ -32,6 +44,6 @@ export default function ProductCard({ listing }: ProductCardProps) {
           )}
         </p>
       </div>
-    </div>
+    </Link>
   )
 }

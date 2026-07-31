@@ -94,3 +94,56 @@
   font-size: 17px;
   color: var(--text-dim);
 }
+
+.inbox-thread-list {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 96px;
+}
+
+.inbox-thread-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+}
+
+.inbox-thread-row:not(:last-child) {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.inbox-thread-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.inbox-thread-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.inbox-thread-handle {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.inbox-thread-snippet {
+  font-size: 14px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox-thread-time {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-left: 8px;
+}

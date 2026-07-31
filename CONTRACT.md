@@ -194,3 +194,171 @@ FabIndia, Sabyasachi, Zara, H&M, Uniqlo. Sticky bottom pill "See my feed" (gray 
 Screen agents: do not run `npm install` or `npm run build`; verify with
 `npx tsc --noEmit` only. Do not modify package.json, App.tsx, global.css, or another
 agent's files — if you need a shared change, note it in your report instead.
+
+## Round 1 functionality (added 2026-07-31)
+
+Persistence this round is localStorage only via the shared context below — no Supabase
+schema changes. `useListings` (live listings) and the `app_opens` ping are unchanged.
+
+### `src/lib/appState.tsx`
+
+A React context + `<AppStateProvider>` component, wired into `App.tsx` wrapping
+`<AppShell>`. State auto-persists to `localStorage` key `spotted_state_v1` on every
+change and hydrates on mount.
+
+State shape:
+
+```ts
+type AppState = {
+  likedIds: string[]
+  bag: { listingId: string; addedAt: number }[]
+  follows: string[]                      // seller handles
+  orders: { id: string; items: { listingId: string; priceInr: number }[]; totalInr: number; placedAt: number }[]
+  threads: Record<string, { from: 'me' | 'them'; text: string; at: number }[]>   // keyed by seller handle
+  offers: { listingId: string; amountInr: number; at: number }[]
+}
+```
+
+`useAppState()` returns the state fields above plus:
+
+- `toggleLike(id: string): void`
+- `isLiked(id: string): boolean`
+- `likeCountFor(listing: Listing): number` — `listing.likes + (isLiked(listing.id) ? 1 : 0)`
+- `addToBag(id: string): void`
+- `removeFromBag(id: string): void`
+- `bagCount: number`
+- `follow(handle: string): void`
+- `unfollow(handle: string): void`
+- `isFollowing(handle: string): boolean`
+- `placeOrder(items: {listingId: string; priceInr: number}[]): Order` — clears bag,
+  generates id `'SP-' + 6 random alphanumeric chars`, appends to `orders`
+- `sendMessage(handle: string, text: string): void` — appends a `'me'` message; after
+  ~1.2s auto-appends ONE canned `'them'` reply, cycling per-thread reply count: 1st
+  reply "Hi! Yes, it's still available 😊", 2nd "Ships in 2–3 days anywhere in India.",
+  3rd+ "Sounds good — feel free to make an offer!"
+- `makeOffer(listingId: string, amountInr: number): void` — records the offer AND
+  calls `sendMessage(sellerForListing(listingId).handle, 'Offered ₹' + amountInr.toLocaleString('en-IN') + ' for ' + title)`
+  (title = the local listing's `brand`, or `'this item'` if the listing isn't in the
+  local mock/myListings/mySold set — live Supabase-only listings fall back to that
+  generic title). `sendMessage` already fires the auto-reply, so this does not
+  double-fire it.
+
+Also exported: `BagItem`, `OrderItem`, `Order`, `ThreadMessage`, `Offer`, `AppState`,
+`AppStateContextValue` types.
+
+### `src/data/sellers.ts`
+
+```ts
+type Seller = { handle: string; name: string; bio: string; avatar: string; rating: number;
+  reviewCount: number; sold: number; followers: number; following: number;
+  reviews: { reviewer: string; stars: number; ago: string; text: string }[] }
+```
+
+`sellers`: exactly 5 — `'manasa'` (reuses `user.name`/`user.handle` from `mock.ts`) plus
+4 fictional handles: `ritu.thrifts`, `bombayvintage`, `thriftedbyarjun`, `closetofpriya`
+(picsum avatar seeds `spotted-seller-1`..`spotted-seller-4`; manasa's seed is
+`spotted-seller-manasa`).
+
+`CONDITIONS = ['Brand new', 'Like new', 'Used – excellent', 'Used – good'] as const`
+(also exported as type `Condition`).
+
+Pure, deterministic helpers (char-code-sum hash mod N — works for any listing id,
+including Supabase uuids):
+
+- `sellerForListing(listingId: string): Seller` — hash mod 4 over the 4 non-manasa
+  sellers only.
+- `conditionForListing(id: string): Condition` — hash mod 4 over `CONDITIONS`.
+- `describeListing(listing: Listing): { text: string; hashtags: string[] }` — template
+  sentence from brand/size/condition; `hashtags = [slugify(brand), 'thrift',
+  'size' + slugify(size), 'spottedfinds']` (slugify = lowercase, non-alphanumerics
+  stripped, no separators — e.g. `#poloralphlauren`).
+
+### `src/lib/filters.ts`
+
+```ts
+type Filters = { brands: string[]; sizes: string[];
+  price: 'any' | 'u500' | '500to1500' | '1500to3000' | 'over3000';
+  conditions: string[]; onSale: boolean }
+type Sort = 'newest' | 'priceAsc' | 'priceDesc' | 'mostLiked'
+```
+
+`emptyFilters: Filters` — all empty/`'any'`/`false`.
+`applyFilters(listings: Listing[], filters: Filters, sort: Sort): Listing[]` — pure;
+condition filter uses `conditionForListing`; `onSale` = listing has `originalPrice`;
+`'newest'` = input order unchanged; price bands are inclusive ranges in rupees
+(e.g. `500to1500` = 500–1500 inclusive, boundaries overlap adjacent bands by design).
+
+### `src/components/BottomSheet.tsx` + `.css`
+
+Props `{ open: boolean; onClose: () => void; title?: string; children: React.ReactNode }`.
+Fixed full-screen overlay `rgba(0,0,0,.5)`, sheet slides up from the bottom, bg
+`--surface`, top corners radius 16px, drag-handle bar centered at top, content
+max-width 430px centered on desktop. Tapping the overlay (not the sheet) calls
+`onClose`.
+
+### `src/components/FilterBar.tsx` + `.css`
+
+Props `{ listings: Listing[]; filters: Filters; onChange: (f: Filters) => void; sort: Sort; onSort: (s: Sort) => void }`.
+Horizontally scrollable chip row: Brand, Size, Price, Condition, "On sale" toggle,
+plus a right-aligned Sort chip (`ArrowUpDown` icon). Brand/Size options are the unique
+values present in the `listings` prop; Condition options are `CONDITIONS`; Price
+options are the 4 non-`'any'` bands. Active filters render selected with a count
+suffix, e.g. "Brand · 2" (Price shows "Price · 1" when not `'any'`). Each chip
+(except "On sale", which toggles inline, and Sort) opens a `BottomSheet` with
+multi-select `Chip` options reflecting live filter state, a white pill
+"Show N results" (`N = applyFilters(listings, filters, sort).length`, live as chips
+are tapped) that closes the sheet, and a text "Clear" button that resets just that
+filter field. The Sort sheet is single-select; tapping an option applies it via
+`onSort` and closes the sheet immediately (no separate confirm step, since sort
+doesn't change the result count). No Category or Color chips (no data to filter on).
+
+### `ProductCard.tsx` / `SearchBar.tsx` rewire notes
+
+- `ProductCard`: whole card is now `<Link to={'/p/' + listing.id}>`. The heart button's
+  `onClick` calls `e.preventDefault()` + `e.stopPropagation()` before `toggleLike(id)`
+  from `useAppState()`, so it doesn't navigate. Heart fills `--accent` when liked; the
+  count shown is `likeCountFor(listing)` when liked, otherwise `listing.likes`.
+- `SearchBar`: text input is now controlled, with new optional props
+  `{ initialQuery?: string; onSubmit?: (q: string) => void }`. On submit (Enter or
+  tapping the search icon), if `onSubmit` is not passed, it navigates to
+  `'/search?q=' + encodeURIComponent(query)`. `rightIcons` override behavior is
+  unchanged; when not passed, the default capsule is now a `Heart` → `Link to="/likes"`
+  and a `ShoppingBag` → `Link to="/bag"` with an `--accent` circular badge showing
+  `bagCount` (from `useAppState`) when `bagCount > 0`, hidden otherwise.
+
+### `mock.ts` / `useListings.ts` extensions
+
+- `mock.ts` adds `myListings: Listing[]` (4 items, ids `my-1`..`my-4`, picsum seeds
+  `spotted-my-1`..`spotted-my-4`) and `mySold: Listing[]` (2 items, ids `sold-1`,
+  `sold-2`, picsum seeds `spotted-sold-1`, `spotted-sold-2`).
+- `useListings.ts` adds `useListing(id: string): { listing: Listing | null; loading: boolean }`
+  — checks mock `listings` + `myListings` + `mySold` first by id; on miss, queries
+  Supabase `listings` for that single id and maps it with the same mapping
+  `useListings` already uses; `null` on error or true miss. Also adds pure
+  `searchListings(listings: Listing[], q: string): Listing[]` — case-insensitive
+  substring match against brand, size, and `describeListing(listing).hashtags`
+  (leading `'#'` stripped from `q` before hashtag matching).
+
+### New stub routes (scaffold2, real content owned by Round 1 agents below)
+
+| Route | File |
+|---|---|
+| `/p/:id` | src/pages/Product.tsx |
+| `/shop/:handle` | src/pages/Shop.tsx |
+| `/search` | src/pages/Search.tsx |
+| `/likes` | src/pages/Likes.tsx |
+| `/bag` | src/pages/Bag.tsx |
+| `/inbox/t/:handle` | src/pages/Thread.tsx |
+
+`BottomNav` stays visible on all of these (not added to the `hideNav` list).
+
+### File ownership — Round 1 parallel agents
+
+| Agent | Owns |
+|---|---|
+| product | src/pages/Product.tsx, src/pages/product.css |
+| shop | src/pages/Shop.tsx, src/pages/shop.css |
+| search | src/pages/Search.tsx, src/pages/search.css |
+| bag | src/pages/Bag.tsx, src/pages/bag.css |
+| likes-profile | src/pages/Likes.tsx, src/pages/likes.css, src/pages/Profile.tsx, src/pages/profile.css |
+| inbox | src/pages/Inbox.tsx, src/pages/inbox.css, src/pages/Thread.tsx, src/pages/thread.css |

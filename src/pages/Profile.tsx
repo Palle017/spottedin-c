@@ -1,15 +1,66 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, Menu, Star, BarChart2, SlidersHorizontal, X } from 'lucide-react'
-import { user } from '../data/mock'
+import { user, myListings, mySold, type Listing } from '../data/mock'
+import { useListings } from '../lib/useListings'
+import { useAppState } from '../lib/appState'
+import { applyFilters, emptyFilters, type Sort } from '../lib/filters'
+import ProductCard from '../components/ProductCard'
+import BottomSheet from '../components/BottomSheet'
 import './profile.css'
 
 const TABS = ['Shop', 'Sold', 'Purchases', 'Likes'] as const
 type Tab = (typeof TABS)[number]
 
+const SORT_OPTIONS: { value: Sort; label: string }[] = [
+  { value: 'newest', label: 'Newest' },
+  { value: 'priceAsc', label: 'Price: low to high' },
+  { value: 'priceDesc', label: 'Price: high to low' },
+  { value: 'mostLiked', label: 'Most liked' },
+]
+
+function formatInr(value: number) {
+  return `₹${value.toLocaleString('en-IN')}`
+}
+
+function formatOrderDate(placedAt: number) {
+  return new Date(placedAt).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
 export default function Profile() {
   const [activeTab, setActiveTab] = useState<Tab>('Shop')
   const [showPromo, setShowPromo] = useState(true)
+  const [sortOpen, setSortOpen] = useState(false)
+  const [sort, setSort] = useState<Sort>('newest')
+
+  const { follows, orders, likedIds } = useAppState()
+  const { listings: liveListings } = useListings()
+
+  const knownListings = useMemo(() => {
+    const byId = new Map<string, Listing>()
+    for (const l of [...liveListings, ...myListings, ...mySold]) byId.set(l.id, l)
+    return byId
+  }, [liveListings])
+
+  const sortedMyListings = useMemo(
+    () => applyFilters(myListings, emptyFilters, sort),
+    [sort]
+  )
+
+  const likedListings = useMemo(
+    () => likedIds.map((id) => knownListings.get(id)).filter((l): l is Listing => !!l),
+    [likedIds, knownListings]
+  )
+
+  const sortedOrders = useMemo(() => [...orders].sort((a, b) => b.placedAt - a.placedAt), [orders])
+
+  function thumbFor(listingId: string): string {
+    return knownListings.get(listingId)?.img ?? `https://picsum.photos/seed/${listingId}/200/200`
+  }
 
   return (
     <div className="profile-page">
@@ -48,7 +99,7 @@ export default function Profile() {
               <span className="profile-stat-label">followers</span>
             </div>
             <div className="profile-stat">
-              <span className="profile-stat-value">0</span>
+              <span className="profile-stat-value">{follows.length}</span>
               <span className="profile-stat-label">following</span>
             </div>
             <div className="profile-stat">
@@ -84,25 +135,119 @@ export default function Profile() {
           </div>
         )}
 
-        <div className="profile-active-row">
-          <div className="profile-active-heading">
-            <span className="profile-active-title">Active</span>
-            <span className="profile-active-count">(0 listings)</span>
-          </div>
-          <button type="button" className="profile-filter-btn" aria-label="Filter listings">
-            <SlidersHorizontal size={18} />
-          </button>
-        </div>
+        {activeTab === 'Shop' && (
+          <>
+            <div className="profile-active-row">
+              <div className="profile-active-heading">
+                <span className="profile-active-title">Active</span>
+                <span className="profile-active-count">({myListings.length} listings)</span>
+              </div>
+              <button
+                type="button"
+                className="profile-filter-btn"
+                aria-label="Sort listings"
+                onClick={() => setSortOpen(true)}
+              >
+                <SlidersHorizontal size={18} />
+              </button>
+            </div>
 
-        <div className="profile-empty">
-          <ClothesRack />
-          <h3 className="profile-empty-title">No active listings</h3>
-          <p className="profile-empty-copy">List an item so buyers can discover your shop.</p>
-          <Link to="/sell" className="btn btn-primary profile-empty-btn">
-            Start selling
-          </Link>
-        </div>
+            {myListings.length === 0 ? (
+              <div className="profile-empty">
+                <ClothesRack />
+                <h3 className="profile-empty-title">No active listings</h3>
+                <p className="profile-empty-copy">List an item so buyers can discover your shop.</p>
+                <Link to="/sell" className="btn btn-primary profile-empty-btn">
+                  Start selling
+                </Link>
+              </div>
+            ) : (
+              <div className="profile-grid">
+                {sortedMyListings.map((listing) => (
+                  <ProductCard key={listing.id} listing={listing} />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {activeTab === 'Sold' && (
+          <div className="profile-grid">
+            {mySold.map((listing) => (
+              <div className="profile-sold-item" key={listing.id}>
+                <ProductCard listing={listing} />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {activeTab === 'Purchases' &&
+          (sortedOrders.length === 0 ? (
+            <div className="profile-empty-simple">
+              <p className="profile-empty-simple-copy">No purchases yet</p>
+              <Link to="/" className="btn btn-primary profile-empty-btn">
+                Browse
+              </Link>
+            </div>
+          ) : (
+            <div className="profile-orders">
+              {sortedOrders.map((order) => (
+                <div className="profile-order-row" key={order.id}>
+                  <div className="profile-order-thumbs">
+                    {order.items.map((item, i) => (
+                      <img
+                        key={item.listingId + i}
+                        className="profile-order-thumb"
+                        src={thumbFor(item.listingId)}
+                        alt=""
+                      />
+                    ))}
+                  </div>
+                  <div className="profile-order-details">
+                    <p className="profile-order-date">{formatOrderDate(order.placedAt)}</p>
+                    <p className="profile-order-count">
+                      {order.items.length} item{order.items.length === 1 ? '' : 's'}
+                    </p>
+                  </div>
+                  <p className="profile-order-total">{formatInr(order.totalInr)}</p>
+                </div>
+              ))}
+            </div>
+          ))}
+
+        {activeTab === 'Likes' &&
+          (likedListings.length === 0 ? (
+            <div className="profile-empty-simple">
+              <p className="profile-empty-simple-title">Nothing liked yet</p>
+              <p className="profile-empty-simple-copy">Tap the heart on any item to save it here</p>
+            </div>
+          ) : (
+            <div className="profile-grid">
+              {likedListings.map((listing) => (
+                <ProductCard key={listing.id} listing={listing} />
+              ))}
+            </div>
+          ))}
       </div>
+
+      <BottomSheet open={sortOpen} onClose={() => setSortOpen(false)} title="Sort by">
+        <div className="profile-sort-list">
+          {SORT_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              className="profile-sort-option"
+              onClick={() => {
+                setSort(opt.value)
+                setSortOpen(false)
+              }}
+            >
+              {opt.label}
+              {sort === opt.value && <span className="profile-sort-check">✓</span>}
+            </button>
+          ))}
+        </div>
+      </BottomSheet>
     </div>
   )
 }

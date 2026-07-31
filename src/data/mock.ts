@@ -28,3 +28,15 @@ export const listings: Listing[] = [
   { id: '15', brand: 'FabIndia', size: 'M', price: 399, likes: 6, img: 'https://picsum.photos/seed/spotted-15/600/600' },
   { id: '16', brand: 'Adidas', size: 'XL', price: 2299, originalPrice: 2999, likes: 38, img: 'https://picsum.photos/seed/spotted-16/600/600' },
 ]
+
+export const myListings: Listing[] = [
+  { id: 'my-1', brand: "Levi's", size: 'M', price: 1499, likes: 18, img: 'https://picsum.photos/seed/spotted-my-1/600/600' },
+  { id: 'my-2', brand: 'Zara', size: 'S', price: 999, likes: 6, img: 'https://picsum.photos/seed/spotted-my-2/600/600' },
+  { id: 'my-3', brand: 'Adidas', size: 'L', price: 1799, originalPrice: 2499, likes: 23, img: 'https://picsum.photos/seed/spotted-my-3/600/600' },
+  { id: 'my-4', brand: 'FabIndia', size: 'M', price: 699, likes: 4, img: 'https://picsum.photos/seed/spotted-my-4/600/600' },
+]
+
+export const mySold: Listing[] = [
+  { id: 'sold-1', brand: 'Nike', size: 'L', price: 2199, likes: 31, img: 'https://picsum.photos/seed/spotted-sold-1/600/600' },
+  { id: 'sold-2', brand: 'Carhartt', size: 'XL', price: 2799, likes: 19, img: 'https://picsum.photos/seed/spotted-sold-2/600/600' },
+]

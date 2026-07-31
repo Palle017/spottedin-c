@@ -2,11 +2,18 @@ import { useEffect } from 'react'
 import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import BottomNav from './components/BottomNav'
 import { supabase } from './lib/supabase'
+import { AppStateProvider } from './lib/appState'
 import Home from './pages/Home'
 import Discover from './pages/Discover'
 import Sell from './pages/Sell'
 import Inbox from './pages/Inbox'
 import Profile from './pages/Profile'
+import Product from './pages/Product'
+import Shop from './pages/Shop'
+import Search from './pages/Search'
+import Likes from './pages/Likes'
+import Bag from './pages/Bag'
+import Thread from './pages/Thread'
 import Sizes from './pages/onboarding/Sizes'
 import Brands from './pages/onboarding/Brands'
 
@@ -49,6 +56,12 @@ function AppShell() {
         <Route path="/sell" element={<Sell />} />
         <Route path="/inbox" element={<Inbox />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/p/:id" element={<Product />} />
+        <Route path="/shop/:handle" element={<Shop />} />
+        <Route path="/search" element={<Search />} />
+        <Route path="/likes" element={<Likes />} />
+        <Route path="/bag" element={<Bag />} />
+        <Route path="/inbox/t/:handle" element={<Thread />} />
         <Route path="/onboarding/sizes" element={<Sizes />} />
         <Route path="/onboarding/brands" element={<Brands />} />
       </Routes>
@@ -60,7 +73,9 @@ function AppShell() {
 export default function App() {
   return (
     <HashRouter>
-      <AppShell />
+      <AppStateProvider>
+        <AppShell />
+      </AppStateProvider>
     </HashRouter>
   )
 }
