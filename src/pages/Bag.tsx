@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { ChevronLeft, ShoppingBag, CheckCircle } from 'lucide-react'
 import { useAppState, type BagItem, type Order } from '../lib/appState'
+import { useAuth } from '../lib/auth'
 import { useListing } from '../lib/useListings'
-import { sellerForListing, type Seller } from '../data/sellers'
+import { sellerFor, sellerForListing, type Seller } from '../data/sellers'
 import type { Listing } from '../data/mock'
 import BottomSheet from '../components/BottomSheet'
 import './bag.css'
@@ -51,6 +52,7 @@ export default function Bag() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { bag, placeOrder } = useAppState()
+  const { isAuthed, profile } = useAuth()
 
   const [resolved, setResolved] = useState<Record<string, Listing | null>>({})
   const [checkoutOpen, setCheckoutOpen] = useState(false)
@@ -71,13 +73,14 @@ export default function Bag() {
   const groups = useMemo(() => {
     const map = new Map<string, BagGroup>()
     for (const item of bag) {
-      const seller = sellerForListing(item.listingId)
+      const resolvedListing = resolved[item.listingId]
+      const seller = resolvedListing ? sellerFor(resolvedListing) : sellerForListing(item.listingId)
       const existing = map.get(seller.handle)
       if (existing) existing.items.push(item)
       else map.set(seller.handle, { seller, items: [item] })
     }
     return Array.from(map.values())
-  }, [bag])
+  }, [bag, resolved])
 
   const subtotal = bag.reduce((sum, item) => sum + (resolved[item.listingId]?.price ?? 0), 0)
   const total = bag.length > 0 ? subtotal + SHIPPING_INR : 0
@@ -87,9 +90,16 @@ export default function Bag() {
       listingId: item.listingId,
       priceInr: resolved[item.listingId]?.price ?? 0,
     }))
-    const order = placeOrder(items)
-    setPlacedOrder(order)
-    setCheckoutOpen(false)
+    const snapshots: Record<string, { title: string; img: string; size: string }> = {}
+    for (const item of bag) {
+      const listing = resolved[item.listingId]
+      if (listing) snapshots[item.listingId] = { title: listing.brand, img: listing.img, size: listing.size }
+    }
+    const order = placeOrder(items, snapshots)
+    if (order) {
+      setPlacedOrder(order)
+      setCheckoutOpen(false)
+    }
   }
 
   const showEmpty = bag.length === 0 && !checkoutOpen && !placedOrder
@@ -118,6 +128,14 @@ export default function Bag() {
               View purchases
             </Link>
           </div>
+        </div>
+      ) : !isAuthed ? (
+        <div className="bag-empty">
+          <ShoppingBag size={64} className="bag-empty-icon" strokeWidth={1.25} />
+          <p className="bag-empty-title">Log in to see your bag</p>
+          <Link to="/login?next=%2Fbag" className="btn btn-primary">
+            Log in
+          </Link>
         </div>
       ) : showEmpty ? (
         <div className="bag-empty">
@@ -171,7 +189,7 @@ export default function Bag() {
         <div className="bag-checkout">
           <div className="bag-checkout-section">
             <p className="bag-checkout-label">Shipping address</p>
-            <p className="bag-checkout-address">Manasa P, 221 MG Road, Bengaluru 560001</p>
+            <p className="bag-checkout-address">{profile?.name ?? 'Manasa P'}, 221 MG Road, Bengaluru 560001</p>
           </div>
           <div className="bag-checkout-section">
             <p className="bag-checkout-label">Payment</p>

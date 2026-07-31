@@ -47,6 +47,16 @@
   color: var(--text-dim);
 }
 
+.shop-new-seller {
+  font-size: 14px;
+  color: var(--text-dim);
+  margin-top: 8px;
+}
+
+.shop-loading {
+  min-height: 100dvh;
+}
+
 .shop-sold {
   font-size: 14px;
   color: var(--text-dim);

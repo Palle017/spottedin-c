@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Heart } from 'lucide-react'
 import type { Listing } from '../data/mock'
@@ -16,17 +17,20 @@ export default function ProductCard({ listing }: ProductCardProps) {
   const { id, brand, size, price, originalPrice, likes, img } = listing
   const { toggleLike, isLiked, likeCountFor } = useAppState()
   const liked = isLiked(id)
+  const [justLiked, setJustLiked] = useState(false)
 
   return (
     <Link to={`/p/${id}`} className="product-card">
       <div className="product-card-image-wrap">
         <img src={img} alt={brand} loading="lazy" />
         <button
-          className="product-card-like"
+          className={`product-card-like${justLiked ? ' heart-burst' : ''}`}
           aria-label="Like"
+          onAnimationEnd={() => setJustLiked(false)}
           onClick={(e) => {
             e.preventDefault()
             e.stopPropagation()
+            if (!liked) setJustLiked(true)
             toggleLike(id)
           }}
         >

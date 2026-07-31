@@ -118,6 +118,24 @@ export function conditionForListing(id: string): Condition {
   return CONDITIONS[idx]
 }
 
+export function sellerFor(listing: Listing): Seller {
+  if (listing.sellerHandle) {
+    return {
+      handle: listing.sellerHandle,
+      name: listing.sellerName ?? listing.sellerHandle,
+      bio: listing.sellerBio ?? '',
+      avatar: `https://picsum.photos/seed/spotted-seller-${listing.sellerHandle}/300/300`,
+      rating: listing.sellerRating ?? 0,
+      reviewCount: 0,
+      sold: listing.sellerSales ?? 0,
+      followers: 0,
+      following: 0,
+      reviews: [],
+    }
+  }
+  return sellerForListing(listing.id)
+}
+
 function slugify(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, '')
 }

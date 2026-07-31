@@ -1,0 +1,104 @@
+/* Owned by auth-ui agent (Round 2). Styles for Login.tsx and Signup.tsx. */
+
+.auth-page {
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  padding: 32px 20px 96px;
+}
+
+.auth-title {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 24px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.auth-field label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.auth-field input {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  padding: 14px;
+  font-size: 16px;
+  color: var(--text);
+}
+
+.auth-field input:focus {
+  outline: none;
+  border-color: var(--text-dim);
+}
+
+.auth-hint {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.auth-error {
+  font-size: 14px;
+  color: var(--accent);
+}
+
+.auth-submit {
+  width: 100%;
+  height: 52px;
+  font-size: 17px;
+  margin-top: 4px;
+}
+
+.auth-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.auth-footer {
+  margin-top: 24px;
+  font-size: 15px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.auth-footer a {
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.auth-confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  padding: 48px 0 8px;
+}
+
+.auth-confirm p {
+  font-size: 16px;
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.auth-confirm a {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: underline;
+}

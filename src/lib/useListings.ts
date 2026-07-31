@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { listings as mockListings, myListings, mySold, type Listing } from '../data/mock'
 import { describeListing } from '../data/sellers'
+import type { Profile } from './auth'
 
 const STORAGE_BASE = 'https://masdygvcssrtwseopfmj.supabase.co/storage/v1/object/public/listing-images/'
+
+type SellerEmbed = { handle: string; name: string; bio: string | null; rating: number | null; sales: number | null }
 
 type ListingRow = {
   id: string
@@ -13,7 +16,15 @@ type ListingRow = {
   likes: number
   image_path: string | null
   created_at: string
+  seller_id: string | null
+  seller: SellerEmbed | SellerEmbed[] | null
 }
+
+// `profiles!listings_seller_id_fkey` (not bare `profiles`) because two FK paths
+// connect listings to profiles — the direct seller_id one, and an indirect one
+// via a pre-existing `favorites` table — so PostgREST can't auto-disambiguate.
+const LISTING_COLUMNS =
+  'id,title,size,price_inr,likes,image_path,created_at,seller_id,seller:profiles!listings_seller_id_fkey(handle,name,bio,rating,sales)'
 
 function resolveImage(row: ListingRow): string {
   if (row.image_path) {
@@ -24,6 +35,7 @@ function resolveImage(row: ListingRow): string {
 }
 
 function mapRow(row: ListingRow): Listing {
+  const seller = Array.isArray(row.seller) ? row.seller[0] : row.seller
   return {
     id: row.id,
     brand: row.title,
@@ -31,6 +43,12 @@ function mapRow(row: ListingRow): Listing {
     price: row.price_inr,
     likes: row.likes,
     img: resolveImage(row),
+    sellerId: row.seller_id ?? undefined,
+    sellerHandle: seller?.handle,
+    sellerName: seller?.name,
+    sellerBio: seller?.bio ?? undefined,
+    sellerRating: seller?.rating,
+    sellerSales: seller?.sales,
   }
 }
 
@@ -45,7 +63,7 @@ export function useListings(): { listings: Listing[]; loading: boolean; source: 
     async function load() {
       const { data, error } = await supabase
         .from('listings')
-        .select('id,title,size,price_inr,likes,image_path,created_at')
+        .select(LISTING_COLUMNS)
         .eq('status', 'live')
         .order('created_at', { ascending: false })
         .limit(40)
@@ -59,7 +77,7 @@ export function useListings(): { listings: Listing[]; loading: boolean; source: 
         return
       }
 
-      setListings((data as ListingRow[]).map(mapRow))
+      setListings((data as unknown as ListingRow[]).map(mapRow))
       setSource('live')
       setLoading(false)
     }
@@ -97,18 +115,14 @@ export function useListing(id: string): { listing: Listing | null; loading: bool
     setLoading(true)
 
     async function load() {
-      const { data, error } = await supabase
-        .from('listings')
-        .select('id,title,size,price_inr,likes,image_path,created_at')
-        .eq('id', id)
-        .maybeSingle()
+      const { data, error } = await supabase.from('listings').select(LISTING_COLUMNS).eq('id', id).maybeSingle()
 
       if (cancelled) return
 
       if (error || !data) {
         setListing(null)
       } else {
-        setListing(mapRow(data as ListingRow))
+        setListing(mapRow(data as unknown as ListingRow))
       }
       setLoading(false)
     }
@@ -125,6 +139,144 @@ export function useListing(id: string): { listing: Listing | null; loading: bool
   }, [id])
 
   return { listing, loading }
+}
+
+export function useMyListings(status: 'live' | 'sold'): { listings: Listing[]; loading: boolean } {
+  const [listings, setListings] = useState<Listing[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+
+    async function load() {
+      const { data: userData } = await supabase.auth.getUser()
+      const uid = userData.user?.id
+      if (!uid) {
+        if (!cancelled) {
+          setListings([])
+          setLoading(false)
+        }
+        return
+      }
+
+      const { data, error } = await supabase
+        .from('listings')
+        .select(LISTING_COLUMNS)
+        .eq('seller_id', uid)
+        .eq('status', status)
+        .order('created_at', { ascending: false })
+
+      if (cancelled) return
+      setListings(error || !data ? [] : (data as unknown as ListingRow[]).map(mapRow))
+      setLoading(false)
+    }
+
+    load().catch(() => {
+      if (cancelled) return
+      setListings([])
+      setLoading(false)
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [status])
+
+  return { listings, loading }
+}
+
+export function useListingsBySeller(sellerId: string): { listings: Listing[]; loading: boolean } {
+  const [listings, setListings] = useState<Listing[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+
+    async function load() {
+      const { data, error } = await supabase
+        .from('listings')
+        .select(LISTING_COLUMNS)
+        .eq('seller_id', sellerId)
+        .eq('status', 'live')
+        .order('created_at', { ascending: false })
+
+      if (cancelled) return
+      setListings(error || !data ? [] : (data as unknown as ListingRow[]).map(mapRow))
+      setLoading(false)
+    }
+
+    load().catch(() => {
+      if (cancelled) return
+      setListings([])
+      setLoading(false)
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [sellerId])
+
+  return { listings, loading }
+}
+
+type ProfileRow = {
+  id: string
+  handle: string
+  name: string
+  avatar_emoji: string | null
+  bio: string | null
+  city: string | null
+  rating: number | null
+  sales: number | null
+}
+
+function mapProfileRow(row: ProfileRow): Profile {
+  return {
+    id: row.id,
+    handle: row.handle,
+    name: row.name,
+    avatarEmoji: row.avatar_emoji,
+    bio: row.bio,
+    city: row.city,
+    rating: row.rating,
+    sales: row.sales,
+  }
+}
+
+export function useProfileByHandle(handle: string): { profile: Profile | null; loading: boolean } {
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+
+    async function load() {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id,handle,name,avatar_emoji,bio,city,rating,sales')
+        .eq('handle', handle)
+        .maybeSingle()
+
+      if (cancelled) return
+      setProfile(error || !data ? null : mapProfileRow(data as ProfileRow))
+      setLoading(false)
+    }
+
+    load().catch(() => {
+      if (cancelled) return
+      setProfile(null)
+      setLoading(false)
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [handle])
+
+  return { profile, loading }
 }
 
 export function searchListings(listings: Listing[], q: string): Listing[] {

@@ -26,13 +26,11 @@ export default function Inbox() {
   const [activeFilter, setActiveFilter] = useState<(typeof FILTERS)[number]>('All')
   const { threads } = useAppState()
 
-  const threadRows = Object.entries(threads)
-    .filter(([, messages]) => messages.length > 0)
-    .map(([handle, messages]) => ({
-      handle,
-      lastMessage: messages[messages.length - 1],
-    }))
-    .sort((a, b) => b.lastMessage.at - a.lastMessage.at)
+  const sortedThreads = [...threads].sort((a, b) => {
+    const aLast = a.messages[a.messages.length - 1]?.at ?? 0
+    const bLast = b.messages[b.messages.length - 1]?.at ?? 0
+    return bLast - aLast
+  })
 
   return (
     <div className="inbox-page">
@@ -60,19 +58,20 @@ export default function Inbox() {
         ))}
       </div>
 
-      {threadRows.length > 0 ? (
+      {threads.length > 0 ? (
         <div className="inbox-thread-list">
-          {threadRows.map(({ handle, lastMessage }) => {
-            const seller = sellers.find((s) => s.handle === handle)
+          {sortedThreads.map((thread) => {
+            const lastMessage = thread.messages[thread.messages.length - 1]
+            if (!lastMessage) return null
+            const avatar = thread.peerIsReal
+              ? `https://picsum.photos/seed/spotted-seller-${thread.handle}/300/300`
+              : sellers.find((s) => s.handle === thread.handle)?.avatar ??
+                `https://picsum.photos/seed/${thread.handle}/200/200`
             return (
-              <Link key={handle} to={`/inbox/t/${handle}`} className="inbox-thread-row">
-                <img
-                  className="inbox-thread-avatar"
-                  src={seller?.avatar ?? `https://picsum.photos/seed/${handle}/200/200`}
-                  alt={handle}
-                />
+              <Link key={thread.id} to={`/inbox/t/${thread.handle}`} className="inbox-thread-row">
+                <img className="inbox-thread-avatar" src={avatar} alt={thread.handle} />
                 <div className="inbox-thread-main">
-                  <span className="inbox-thread-handle">@{handle}</span>
+                  <span className="inbox-thread-handle">@{thread.handle}</span>
                   <span className="inbox-thread-snippet">{lastMessage.text}</span>
                 </div>
                 <span className="inbox-thread-time">{formatRelativeTime(lastMessage.at)}</span>

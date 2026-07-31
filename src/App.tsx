@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import BottomNav from './components/BottomNav'
 import { supabase } from './lib/supabase'
+import { AuthProvider } from './lib/auth'
 import { AppStateProvider } from './lib/appState'
 import Home from './pages/Home'
 import Discover from './pages/Discover'
@@ -16,6 +17,9 @@ import Bag from './pages/Bag'
 import Thread from './pages/Thread'
 import Sizes from './pages/onboarding/Sizes'
 import Brands from './pages/onboarding/Brands'
+import Login from './pages/Login'
+import Signup from './pages/Signup'
+import SellNew from './pages/SellNew'
 
 const ONBOARDED_KEY = 'spotted_onboarded'
 
@@ -29,7 +33,10 @@ function HomeGate() {
 
 function AppShell() {
   const location = useLocation()
-  const hideNav = location.pathname === '/sell' || location.pathname.startsWith('/onboarding')
+  const hideNav =
+    location.pathname === '/sell' ||
+    location.pathname === '/sell/new' ||
+    location.pathname.startsWith('/onboarding')
 
   useEffect(() => {
     // one screen-ping per route change; anon insert-only, never blocks the UI
@@ -64,6 +71,9 @@ function AppShell() {
         <Route path="/inbox/t/:handle" element={<Thread />} />
         <Route path="/onboarding/sizes" element={<Sizes />} />
         <Route path="/onboarding/brands" element={<Brands />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+        <Route path="/sell/new" element={<SellNew />} />
       </Routes>
       {!hideNav && <BottomNav />}
     </div>
@@ -73,9 +83,11 @@ function AppShell() {
 export default function App() {
   return (
     <HashRouter>
-      <AppStateProvider>
-        <AppShell />
-      </AppStateProvider>
+      <AuthProvider>
+        <AppStateProvider>
+          <AppShell />
+        </AppStateProvider>
+      </AuthProvider>
     </HashRouter>
   )
 }

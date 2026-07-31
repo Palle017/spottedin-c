@@ -6,6 +6,12 @@ export type Listing = {
   originalPrice?: number
   likes: number
   img: string
+  sellerId?: string
+  sellerHandle?: string
+  sellerName?: string
+  sellerBio?: string
+  sellerRating?: number | null
+  sellerSales?: number | null
 }
 
 export const user = { name: 'Manasa', handle: 'manasa', initials: 'MP' }

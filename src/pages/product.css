@@ -355,3 +355,5 @@
 .product-offer-confirm .btn {
   width: 100%;
 }
+
+/* .toast is defined in src/styles/motion.css (shared across pages); not duplicated here. */

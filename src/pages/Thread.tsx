@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, Send } from 'lucide-react'
 import { useAppState } from '../lib/appState'
-import { useListing } from '../lib/useListings'
+import { useListing, useProfileByHandle } from '../lib/useListings'
 import { sellers } from '../data/sellers'
 import './thread.css'
 
@@ -25,17 +25,21 @@ export default function Thread() {
   const { handle = '' } = useParams<{ handle: string }>()
   const [searchParams] = useSearchParams()
   const listingId = searchParams.get('listing')
-  const { threads, sendMessage } = useAppState()
+  const { threadFor, sendMessage } = useAppState()
   const { listing } = useListing(listingId ?? '')
-  const seller = sellers.find((s) => s.handle === handle)
-  const messages = threads[handle] ?? []
+  const { profile: realProfile } = useProfileByHandle(handle)
+  const fictionalSeller = sellers.find((s) => s.handle === handle)
+  const avatar = realProfile
+    ? `https://picsum.photos/seed/spotted-seller-${handle}/300/300`
+    : fictionalSeller?.avatar ?? `https://picsum.photos/seed/${handle}/200/200`
+  const messages = threadFor(handle)?.messages ?? []
 
   const [input, setInput] = useState('')
 
   // Prefill only when arriving fresh at a thread with a listing context and no history yet;
   // re-runs on handle change since this component is reused across /inbox/t/:handle visits.
   useEffect(() => {
-    const existing = threads[handle] ?? []
+    const existing = threadFor(handle)?.messages ?? []
     setInput(listingId && existing.length === 0 ? 'Hi, is this still available?' : '')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handle])
@@ -54,11 +58,7 @@ export default function Thread() {
           <ChevronLeft size={22} />
         </button>
         <Link to={`/shop/${handle}`} className="thread-seller">
-          <img
-            className="thread-avatar"
-            src={seller?.avatar ?? `https://picsum.photos/seed/${handle}/200/200`}
-            alt={handle}
-          />
+          <img className="thread-avatar" src={avatar} alt={handle} />
           <div className="thread-seller-info">
             <span className="thread-handle">@{handle}</span>
             <span className="thread-status">Active today</span>

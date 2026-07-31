@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ChevronRight, Heart, ShieldCheck, Star } from 'lucide-react'
 import { useListing, useListings } from '../lib/useListings'
 import { useAppState } from '../lib/appState'
-import { conditionForListing, describeListing, sellerForListing } from '../data/sellers'
+import { conditionForListing, describeListing, sellerFor } from '../data/sellers'
 import ProductCard from '../components/ProductCard'
 import BottomSheet from '../components/BottomSheet'
 import Chip from '../components/Chip'
@@ -39,12 +39,12 @@ export default function Product() {
   const [offerOpen, setOfferOpen] = useState(false)
   const [offerSent, setOfferSent] = useState(false)
   const [offerAmount, setOfferAmount] = useState(0)
-  const [added, setAdded] = useState(false)
-  const addedTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [toastVisible, setToastVisible] = useState(false)
+  const toastTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     return () => {
-      if (addedTimeout.current) clearTimeout(addedTimeout.current)
+      if (toastTimeout.current) clearTimeout(toastTimeout.current)
     }
   }, [])
 
@@ -65,7 +65,7 @@ export default function Product() {
 
   const liked = isLiked(listing.id)
   const count = liked ? likeCountFor(listing) : listing.likes
-  const seller = sellerForListing(listing.id)
+  const seller = sellerFor(listing)
   const condition = conditionForListing(listing.id)
   const { text: descText, hashtags } = describeListing(listing)
   const title = `${listing.brand} — size ${listing.size}`
@@ -74,7 +74,7 @@ export default function Product() {
   const offerPreset20 = Math.round(listing.price * 0.8)
 
   const others = allListings.filter((l) => l.id !== listing.id)
-  const moreFromSeller = others.filter((l) => sellerForListing(l.id).handle === seller.handle).slice(0, 8)
+  const moreFromSeller = others.filter((l) => sellerFor(l).handle === seller.handle).slice(0, 8)
   const sameBrand = others.filter((l) => l.brand === listing.brand)
   const restBrand = others.filter((l) => l.brand !== listing.brand)
   const recommended = [...sameBrand, ...restBrand].slice(0, 8)
@@ -96,15 +96,15 @@ export default function Product() {
   }
 
   const handleSendOffer = () => {
-    makeOffer(listing.id, offerAmount)
+    makeOffer(listing, offerAmount)
     setOfferSent(true)
   }
 
   const handleAddToBag = () => {
     addToBag(listing.id)
-    setAdded(true)
-    if (addedTimeout.current) clearTimeout(addedTimeout.current)
-    addedTimeout.current = setTimeout(() => setAdded(false), 1500)
+    setToastVisible(true)
+    if (toastTimeout.current) clearTimeout(toastTimeout.current)
+    toastTimeout.current = setTimeout(() => setToastVisible(false), 1800)
   }
 
   return (
@@ -143,9 +143,11 @@ export default function Product() {
           Make offer
         </button>
         <button type="button" className="btn btn-outline" onClick={handleAddToBag}>
-          {added ? 'Added ✓' : 'Add to bag'}
+          Add to bag
         </button>
       </div>
+
+      {toastVisible && <div className="toast">Added to bag ✓</div>}
 
       <div className="product-protection">
         <ShieldCheck size={20} />

@@ -14,11 +14,38 @@ const BRANDS = [
 ]
 
 const ONBOARDED_KEY = 'spotted_onboarded'
+const PREFS_KEY = 'spotted_prefs_v1'
+
+type Prefs = { sizes: string[]; brands: string[] }
+
+function readPrefs(): Prefs {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY)
+    if (!raw) return { sizes: [], brands: [] }
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object') return { sizes: [], brands: [] }
+    return {
+      sizes: Array.isArray(parsed.sizes) ? parsed.sizes : [],
+      brands: Array.isArray(parsed.brands) ? parsed.brands : [],
+    }
+  } catch {
+    return { sizes: [], brands: [] }
+  }
+}
+
+function writePrefs(patch: Partial<Prefs>) {
+  const existing = readPrefs()
+  localStorage.setItem(PREFS_KEY, JSON.stringify({ ...existing, ...patch }))
+}
+
+function initialSelectedBrands(): Set<string> {
+  return new Set(readPrefs().brands)
+}
 
 export default function Brands() {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState<Set<string>>(new Set<string>())
+  const [selected, setSelected] = useState<Set<string>>(initialSelectedBrands)
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -36,12 +63,14 @@ export default function Brands() {
   }
 
   const skip = () => {
+    writePrefs({ brands: Array.from(selected) })
     localStorage.setItem(ONBOARDED_KEY, 'true')
     navigate('/')
   }
 
   const seeMyFeed = () => {
     if (selected.size < 1) return
+    writePrefs({ brands: Array.from(selected) })
     localStorage.setItem(ONBOARDED_KEY, 'true')
     navigate('/')
   }

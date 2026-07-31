@@ -362,3 +362,174 @@ doesn't change the result count). No Category or Color chips (no data to filter 
 | bag | src/pages/Bag.tsx, src/pages/bag.css |
 | likes-profile | src/pages/Likes.tsx, src/pages/likes.css, src/pages/Profile.tsx, src/pages/profile.css |
 | inbox | src/pages/Inbox.tsx, src/pages/inbox.css, src/pages/Thread.tsx, src/pages/thread.css |
+
+## Round 2
+
+Real accounts via Supabase Auth replace the localStorage-only Round 1 state. `spotted_state_v1`
+is orphaned — never read or written again. SQL is written but NOT applied by any agent (no
+agent has DB credentials); `supabase/round2.sql` is self-contained for a human to run in the
+Supabase SQL editor. Email confirmation may be on or off — never assume a session exists
+immediately after `signUp`. Profile creation happens lazily via `ensureProfile()` on the
+`SIGNED_IN` event. Client-generated UUIDs (`crypto.randomUUID()`) for orders/threads/messages/
+offers. Optimistic local state update first, background Supabase write second — write errors
+just `console.warn`, never block the UI. `listing_id` columns are `text` with no FK — mock ids
+(`'1'`, `'my-3'`) and Supabase uuids both work. Like counts stay client-additive:
+`listing.likes + (isLiked ? 1 : 0)` — no DB trigger. Never use "Depop" name/logo/imagery.
+Spotted branding, ₹ prices (`toLocaleString('en-IN')`) throughout. No new npm deps beyond
+react/react-dom/react-router-dom/lucide-react/@supabase/supabase-js. Real payment processing
+is OUT of scope — checkout stays demo-mode exactly as Round 1 built it, do not touch its
+"DEMO" badge or disclaimer copy.
+
+### `src/lib/auth.tsx`
+
+```ts
+export type Profile = { id: string; handle: string; name: string; avatarEmoji: string | null; bio: string | null; city: string | null; rating: number | null; sales: number | null }
+export type AuthContextValue = {
+  session: Session | null   // from @supabase/supabase-js
+  profile: Profile | null   // own profiles row; null when logged out or pre-ensure
+  isAuthed: boolean          // session !== null
+  loading: boolean           // true until initial getSession + profile fetch settle
+  signUp(email: string, password: string, handle: string, name: string): Promise<{ error: string | null }>
+  signIn(email: string, password: string): Promise<{ error: string | null }>
+  signOut(): Promise<void>
+}
+export function AuthProvider({ children }): JSX.Element
+export function useAuth(): AuthContextValue
+```
+
+`signUp` passes `{ data: { handle, name } }` as Supabase user metadata. `onAuthStateChange(SIGNED_IN)`
+runs `ensureProfile()`: select own `profiles` row; if absent, insert
+`{ id: uid, handle: meta.handle ?? sanitized-email-local-part, name: meta.name ?? local-part }`;
+on unique-violation retry once with 2 random digits appended to handle. `signIn`/`signUp` return
+human-readable error strings (pass through Supabase `error.message`), never throw. Handle field
+at signup: explicit input, regex `^[a-z0-9._]{3,20}$`, prefilled from the email local-part
+(lowercased, invalid chars stripped) on blur.
+
+### `src/lib/appState.tsx` v2
+
+`useAppState()` returns:
+
+Unchanged from Round 1: `likedIds: string[]`; `bag: BagItem[]`; `follows: string[]` (followee
+handles); `orders: Order[]`; `offers: Offer[]`; `bagCount`; `toggleLike(id)`; `isLiked(id)`;
+`likeCountFor(listing)`; `addToBag(id)`; `removeFromBag(id)`; `follow(handle)`; `unfollow(handle)`;
+`isFollowing(handle)`; `sendMessage(handle, text)`.
+
+`Order` type: keeps `Order.id` as the display `'SP-xxxxxx'` code; adds `Order.uuid: string` for
+the internal primary key.
+
+NEW/CHANGED:
+
+- `isAuthed: boolean`, `ready: boolean` (false only while the initial hydrate fetch is in flight)
+- `makeOffer(listing: Listing, amountInr: number): void` — CHANGED signature (was `listingId`).
+  Inserts an offer row + calls
+  `sendMessage(sellerFor(listing).handle, 'Offered ₹' + amountInr.toLocaleString('en-IN') + ' for ' + listing.brand)`
+- `placeOrder(items: OrderItem[], snapshots: Record<string, { title: string; img: string; size: string }>): Order | null`
+  — CHANGED signature (snapshots added), returns `null` when logged out. Writes an `orders` row
+  + `order_items` snapshot rows.
+- `threads: ThreadView[]` — CHANGED shape (was `Record<handle, message[]>`).
+  `ThreadView = { id: string; handle: string; peerIsReal: boolean; messages: { id: string; from: 'me' | 'them'; text: string; at: number }[] }`
+- `threadFor(handle: string): ThreadView | null` — matches counterparty handle in either
+  direction (threads I own with `peer_handle=handle`, OR threads owned by `handle` where I'm
+  `peer_id`) to avoid mirror duplicates.
+
+Behavior: hydrate on `SIGNED_IN` via parallel selects across
+likes/bag_items/follows/orders+order_items/threads+messages/offers; reset to empty arrays on
+`SIGNED_OUT`. Every mutation checks session first (see gating rule below). `sendMessage`: find
+thread via `threadFor`; else create one (client uuid; resolve `peer_id` by `profiles` handle
+lookup, fictional handle -> `peer_id` null); canned auto-reply (same 3-message cycle as Round 1:
+"Hi! Yes, it's still available 😊" / "Ships in 2–3 days anywhere in India." /
+"Sounds good — feel free to make an offer!") fires via `setTimeout` ONLY when `peer_id` is null,
+inserted with `sender_id: null`.
+
+**Identity gating** lives in appState mutations: if logged out, a mutation makes NO state change
+and navigates to `/login?next=<current hash path>`. Pages don't re-implement gating except
+Bag/Profile/Sell which render logged-out variants.
+
+### `src/lib/useListings.ts` + `src/data/*.ts`
+
+`Listing` type (in `mock.ts`) gains optional: `sellerId?: string; sellerHandle?: string;
+sellerName?: string; sellerBio?: string; sellerRating?: number | null; sellerSales?: number | null`.
+
+`useListings`/`useListing` selects add `seller_id`, `seller:profiles(handle,name,bio,rating,sales)`
+embed, mapped into those fields (absent embed -> fields undefined). Existing brand<-title mapping
+and picsum fallback unchanged.
+
+NEW hooks (same file):
+
+- `useMyListings(status: 'live' | 'sold'): { listings: Listing[]; loading: boolean }` — by
+  `seller_id = auth.uid()`
+- `useProfileByHandle(handle: string): { profile: Profile | null; loading: boolean }`
+- `useListingsBySeller(sellerId: string): { listings: Listing[]; loading: boolean }` — status live
+
+`sellers.ts` adds: `sellerFor(listing: Listing): Seller` — if `listing.sellerHandle` present,
+build `{ handle, name: sellerName ?? handle, bio: sellerBio ?? '', avatar: picsum seed
+'spotted-seller-'+handle, rating: sellerRating ?? 0, reviewCount: 0, sold: sellerSales ?? 0,
+followers: 0, following: 0, reviews: [] }`; else fall through to existing `sellerForListing(listing.id)`.
+`sellerForListing` stays exported for id-only contexts (e.g. offer-title lookups where only an id
+is known).
+
+### `localStorage` keys (final registry)
+
+`spotted_onboarded` (unchanged), `spotted_prefs_v1 = { sizes: string[]; brands: string[] }` (raw
+chip labels, written by onboarding), `spotted_state_v1` orphaned (Round 1's key — never read or
+written again), `supabase-js` session key (library-managed, don't touch).
+
+### New Round 2 routes
+
+| Route | File | Notes |
+|---|---|---|
+| `/login` | src/pages/Login.tsx | no BottomNav is NOT required — nav stays visible |
+| `/signup` | src/pages/Signup.tsx | |
+| `/sell/new` | src/pages/SellNew.tsx | in `hideNav` list alongside `/sell` and `/onboarding` |
+
+`src/styles/motion.css` is imported from `src/main.tsx` (empty stub from scaffold3, owned by the
+motion agent).
+
+### File ownership — Round 2 parallel agents
+
+| Agent | Owns |
+|---|---|
+| auth-ui | src/pages/Login.tsx, src/pages/Signup.tsx, src/pages/auth.css |
+| home | src/pages/Home.tsx, src/pages/home.css |
+| onboarding | src/pages/onboarding/Sizes.tsx, src/pages/onboarding/Brands.tsx, src/pages/onboarding/*.css |
+| sell | src/pages/Sell.tsx, src/pages/sell.css, src/pages/SellNew.tsx, src/pages/sellnew.css |
+| profile | src/pages/Profile.tsx, src/pages/profile.css |
+| shopper | src/pages/Product.tsx, src/pages/product.css, src/pages/Bag.tsx, src/pages/bag.css |
+| social | src/pages/Shop.tsx, src/pages/shop.css, src/pages/Inbox.tsx, src/pages/inbox.css, src/pages/Thread.tsx, src/pages/thread.css |
+| motion | src/styles/motion.css, src/components/ProductCard.tsx, src/components/ProductCard.css |
+
+**Unowned this round** (do not touch): `src/pages/Likes.tsx`, `src/pages/Search.tsx`,
+`src/pages/Discover.tsx`, `src/components/SearchBar.tsx`, `src/components/FilterBar.*`,
+`src/components/Chip.*`, `src/components/BottomNav.*`, `src/components/BottomSheet.*`,
+`src/lib/filters.ts`, `src/lib/supabase.ts`.
+
+### `supabase/round2.sql` — table list
+
+All tables in `public` schema, RLS enabled on every one, every `create policy` preceded by
+`drop policy if exists` (idempotent):
+
+- `likes` — `user_id uuid` (FK profiles, cascade), `listing_id text`, `created_at`; PK
+  `(user_id, listing_id)`. Own-row select/insert/delete.
+- `bag_items` — same shape as `likes` with `added_at`. Own-row select/insert/delete.
+- `follows` — `user_id uuid` (FK profiles, cascade), `followee_handle text`, `created_at`; PK
+  `(user_id, followee_handle)`. Public select (follower counts); own insert/delete.
+- `orders` — `id uuid` PK, `buyer_id uuid` (FK profiles, cascade), `code text`,
+  `total_inr integer`, `placed_at`. Own select/insert.
+- `order_items` — `order_id uuid` (FK orders, cascade), `listing_id text`, `price_inr integer`,
+  `title text`, `img text`, `size text default ''`; PK `(order_id, listing_id)`. Select/insert
+  where the parent order belongs to the caller.
+- `threads` — `id uuid` PK, `owner_id uuid` (FK profiles, cascade), `peer_id uuid null` (FK
+  profiles), `peer_handle text`, `created_at`; unique `(owner_id, peer_handle)`. Select/update
+  where `auth.uid() in (owner_id, peer_id)`; insert where `owner_id = auth.uid()`.
+- `messages` — `id uuid` PK, `thread_id uuid` (FK threads, cascade), `sender_id uuid null` (FK
+  profiles, null = demo counterparty), `body text`, `created_at`. Select where participant of
+  thread; insert where participant AND (`sender_id = auth.uid()` OR (`sender_id is null` AND
+  thread's `owner_id = auth.uid()`)).
+- `offers` — `id uuid` PK, `user_id uuid` (FK profiles, cascade), `listing_id text`,
+  `amount_inr integer`, `created_at`. Own select/insert.
+- `profiles` (existing table, policies re-asserted) — public select; insert where
+  `id = auth.uid()`; update where `id = auth.uid()`.
+- `listings` (existing table, policies added) — public select where `status = 'live'`; select
+  own regardless of status (`seller_id = auth.uid()`); insert/update/delete own.
+- storage: `listing-images` public bucket; authenticated insert where the object name starts
+  with `auth.uid()::text || '/'`; public select on that bucket.
