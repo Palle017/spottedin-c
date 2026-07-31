@@ -133,19 +133,26 @@ export default function Product() {
       <div className="product-price-row">
         <span className="product-price">{formatInr(listing.price)}</span>
         {listing.originalPrice && <span className="product-price-original">{formatInr(listing.originalPrice)}</span>}
+        {listing.status === 'sold' && <span className="product-sold-badge">Sold</span>}
       </div>
 
-      <div className="product-ctas">
-        <button type="button" className="btn btn-primary" onClick={handleBuyNow}>
-          Buy now
-        </button>
-        <button type="button" className="btn btn-outline" onClick={openOfferSheet}>
-          Make offer
-        </button>
-        <button type="button" className="btn btn-outline" onClick={handleAddToBag}>
-          Add to bag
-        </button>
-      </div>
+      {listing.status === 'sold' ? (
+        <div className="product-sold-row">
+          <span className="product-sold-indicator">This item has sold</span>
+        </div>
+      ) : (
+        <div className="product-ctas">
+          <button type="button" className="btn btn-primary" onClick={handleBuyNow}>
+            Buy now
+          </button>
+          <button type="button" className="btn btn-outline" onClick={openOfferSheet}>
+            Make offer
+          </button>
+          <button type="button" className="btn btn-outline" onClick={handleAddToBag}>
+            Add to bag
+          </button>
+        </div>
+      )}
 
       {toastVisible && <div className="toast">Added to bag ✓</div>}
 

@@ -1,12 +1,17 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAppState, type Offer } from '../lib/appState'
 import { useListing } from '../lib/useListings'
+import OfferCheckout from './OfferCheckout'
 import './OfferCard.css'
 
 export default function OfferCard({ offer }: { offer: Offer }) {
   const { listing } = useListing(offer.listingId)
-  const { respondToOffer } = useAppState()
+  const { respondToOffer, hasPurchased } = useAppState()
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false)
   const amount = offer.amountInr.toLocaleString('en-IN')
+  const isSold = listing?.status === 'sold'
+  const purchased = hasPurchased(offer.listingId)
   const amountLine = (
     <p className="offer-card-line">
       {offer.direction === 'made' ? 'You offered ' : `@${offer.peerHandle} offered `}
@@ -56,10 +61,52 @@ export default function OfferCard({ offer }: { offer: Offer }) {
       )}
 
       {offer.status === 'accepted' && (
-        <div className="offer-card-row">
-          {amountLine}
-          <span className="offer-card-pill offer-card-pill-accepted">Accepted</span>
-        </div>
+        <>
+          {offer.direction === 'made' && purchased && (
+            <div className="offer-card-row">
+              {amountLine}
+              <span className="offer-card-pill offer-card-pill-success">Purchased ✓</span>
+            </div>
+          )}
+
+          {offer.direction === 'made' && !purchased && isSold && (
+            <div className="offer-card-row">
+              {amountLine}
+              <span className="offer-card-pill offer-card-pill-sold">Sold</span>
+            </div>
+          )}
+
+          {offer.direction === 'made' && !purchased && !isSold && (
+            <>
+              <div className="offer-card-row">
+                {amountLine}
+                <span className="offer-card-pill offer-card-pill-accepted">Accepted</span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary offer-card-buy-btn"
+                disabled={!listing}
+                onClick={() => setIsCheckoutOpen(true)}
+              >
+                Buy now for ₹{amount}
+              </button>
+            </>
+          )}
+
+          {offer.direction === 'received' && isSold && (
+            <div className="offer-card-row">
+              {amountLine}
+              <span className="offer-card-pill offer-card-pill-success">Sold ✓</span>
+            </div>
+          )}
+
+          {offer.direction === 'received' && !isSold && (
+            <div className="offer-card-row">
+              {amountLine}
+              <span className="offer-card-pill offer-card-pill-accepted">Accepted</span>
+            </div>
+          )}
+        </>
       )}
 
       {offer.status === 'declined' && (
@@ -67,6 +114,15 @@ export default function OfferCard({ offer }: { offer: Offer }) {
           {amountLine}
           <span className="offer-card-pill offer-card-pill-declined">Declined</span>
         </div>
+      )}
+
+      {listing && (
+        <OfferCheckout
+          offer={offer}
+          listing={listing}
+          open={isCheckoutOpen}
+          onClose={() => setIsCheckoutOpen(false)}
+        />
       )}
     </div>
   )

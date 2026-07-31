@@ -97,3 +97,22 @@
   background: var(--surface-2);
   color: var(--text-dim);
 }
+
+.offer-card-pill-success {
+  background: var(--success);
+  color: #fff;
+}
+
+.offer-card-pill-sold {
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+
+.offer-card-buy-btn {
+  width: 100%;
+}
+
+.offer-card-buy-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

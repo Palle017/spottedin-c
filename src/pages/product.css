@@ -97,11 +97,36 @@
   text-decoration: line-through;
 }
 
+.product-sold-badge {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+
 .product-ctas {
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 20px 16px;
+}
+
+.product-sold-row {
+  padding: 20px 16px;
+}
+
+.product-sold-indicator {
+  display: block;
+  width: 100%;
+  text-align: center;
+  padding: 14px 20px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-weight: 700;
+  font-size: 15px;
 }
 
 .product-ctas .btn {

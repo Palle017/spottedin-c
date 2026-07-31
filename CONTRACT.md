@@ -533,3 +533,56 @@ All tables in `public` schema, RLS enabled on every one, every `create policy` p
   own regardless of status (`seller_id = auth.uid()`); insert/update/delete own.
 - storage: `listing-images` public bucket; authenticated insert where the object name starts
   with `auth.uid()::text || '/'`; public select on that bucket.
+
+## Round 3 — offers (backfill)
+
+Offers accept/decline shipped without ever getting a CONTRACT.md entry — this is a brief
+backfill, not a full spec. `supabase/round3-offers.sql` extends `offers` with `seller_id uuid
+null` (FK profiles), `seller_handle text not null default ''`, and `status text not null
+default 'pending'` (check constraint `pending | accepted | declined`), plus additive
+`offers_select_seller` / `offers_update_seller` RLS policies so a seller can see and update
+offers made on their own listings (buyer-side `offers_select_own` / `offers_insert_own` from
+Round 2 are untouched). `round3b-offers-grants-fix.sql` adds the per-column `grant`s the new
+columns needed (this schema grants per-column, not table-wide, and `alter table` doesn't
+auto-extend existing grants).
+
+`src/components/OfferCard.tsx` renders a single offer (amount, listing snapshot, Accept/Decline
+buttons when `direction === 'received' && status === 'pending'`, a status pill otherwise).
+`appState.tsx`'s `respondToOffer(offer, action)` updates local + DB status and sends a canned
+confirmation/decline message via `sendMessage`. `Inbox.tsx` adds filter chips (All / Messages /
+Selling / Buying) that include offer threads alongside message threads.
+
+## Round 4 — discounted checkout for accepted offers
+
+Lets a buyer check out an accepted offer at the negotiated price and marks the listing sold
+everywhere, still entirely demo-mode (no real payment).
+
+`supabase/round4-offer-checkout.sql`: an additive `listings_select_sold` policy (alongside the
+existing `listings_select_live` / `listings_select_own`) so a buyer can still see a listing they
+bought after it flips to `sold`; and `mark_listings_sold(p_listing_ids text[])`, a
+`security definer` RPC. It has to be security-definer because buyers cannot `UPDATE` listings
+directly — the existing `listings_update_own` RLS policy only lets the seller update their own
+rows — so marking a just-purchased listing sold needs a narrowly-scoped function that runs with
+elevated privilege but first verifies (inside the function body) that the caller actually has a
+paid order containing that exact listing id before touching anything; this is not a
+general-purpose privilege escalation.
+
+`Listing.status?: 'live' | 'sold'` (in `src/data/mock.ts`) is optional and mock listings never
+set it — **undefined means live**. Every consumer must test `=== 'sold'` to detect sold; never
+`!== 'sold'` to mean live, and never `=== 'live'` as the live check, since that would
+misclassify every mock listing as sold. `useListings.ts` maps `status: row.status === 'sold' ?
+'sold' : 'live'` for Supabase-backed listings.
+
+`appState.tsx`'s `placeOrder` now also (fire-and-forget, after the order/order_items insert
+succeeds): deletes the purchased rows from `bag_items` (fixing a real bug — the bag's DB rows
+were never cleared, only local state, so bought items silently reappeared in the bag after
+re-login) and calls the `mark_listings_sold` RPC. Local optimistic state removes only the
+purchased `listingId`s from `bag`, not the whole array, so unrelated bag contents survive a
+future single-item purchase path. New derived helper `hasPurchased(listingId): boolean`.
+
+### File ownership — Round 4
+
+| Agent | Owns |
+|---|---|
+| scaffold (this round) | supabase/round4-offer-checkout.sql, src/lib/appState.tsx, src/lib/useListings.ts, src/data/mock.ts (Listing type only), CONTRACT.md |
+| Agent B | src/components/OfferCard.tsx, src/components/OfferCard.css, src/components/OfferCheckout.tsx (new), src/components/OfferCheckout.css (new), src/pages/Product.tsx, src/pages/product.css |

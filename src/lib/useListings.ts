@@ -18,13 +18,14 @@ type ListingRow = {
   created_at: string
   seller_id: string | null
   seller: SellerEmbed | SellerEmbed[] | null
+  status: string
 }
 
 // `profiles!listings_seller_id_fkey` (not bare `profiles`) because two FK paths
 // connect listings to profiles — the direct seller_id one, and an indirect one
 // via a pre-existing `favorites` table — so PostgREST can't auto-disambiguate.
 const LISTING_COLUMNS =
-  'id,title,size,price_inr,likes,image_path,created_at,seller_id,seller:profiles!listings_seller_id_fkey(handle,name,bio,rating,sales)'
+  'id,title,size,price_inr,likes,image_path,created_at,seller_id,seller:profiles!listings_seller_id_fkey(handle,name,bio,rating,sales),status'
 
 function resolveImage(row: ListingRow): string {
   if (row.image_path) {
@@ -49,6 +50,7 @@ function mapRow(row: ListingRow): Listing {
     sellerBio: seller?.bio ?? undefined,
     sellerRating: seller?.rating,
     sellerSales: seller?.sales,
+    status: row.status === 'sold' ? 'sold' : 'live',
   }
 }
 

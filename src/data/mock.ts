@@ -12,6 +12,7 @@ export type Listing = {
   sellerBio?: string
   sellerRating?: number | null
   sellerSales?: number | null
+  status?: 'live' | 'sold'
 }
 
 export const user = { name: 'Manasa', handle: 'manasa', initials: 'MP' }

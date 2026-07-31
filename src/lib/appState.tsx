@@ -42,6 +42,7 @@ export type AppStateContextValue = AppState & {
   follow: (handle: string) => void
   unfollow: (handle: string) => void
   isFollowing: (handle: string) => boolean
+  hasPurchased: (listingId: string) => boolean
   placeOrder: (items: OrderItem[], snapshots: Record<string, { title: string; img: string; size: string }>) => Order | null
   sendMessage: (handle: string, text: string) => void
   makeOffer: (listing: Listing, amountInr: number) => void
@@ -324,8 +325,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const code = 'SP-' + randomAlphaNum(6)
     const totalInr = items.reduce((sum, i) => sum + i.priceInr, 0)
     const order: Order = { id: code, uuid, items, totalInr, placedAt: Date.now() }
+    const ids = items.map((i) => i.listingId)
 
-    setState((prev) => ({ ...prev, orders: [...prev.orders, order], bag: [] }))
+    setState((prev) => ({
+      ...prev,
+      orders: [...prev.orders, order],
+      bag: prev.bag.filter((b) => !ids.includes(b.listingId)),
+    }))
 
     void (async () => {
       const { error: orderError } = await supabase
@@ -348,9 +354,27 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       })
       const { error: itemsError } = await supabase.from('order_items').insert(rows)
       if (itemsError) console.warn(itemsError)
+
+      void supabase
+        .from('bag_items')
+        .delete()
+        .eq('user_id', uid)
+        .in('listing_id', ids)
+        .then(({ error }) => {
+          if (error) console.warn(error)
+        })
+      void supabase
+        .rpc('mark_listings_sold', { p_listing_ids: ids })
+        .then(({ error }) => {
+          if (error) console.warn(error)
+        })
     })()
 
     return order
+  }
+
+  function hasPurchased(listingId: string): boolean {
+    return state.orders.some((o) => o.items.some((i) => i.listingId === listingId))
   }
 
   function threadFor(handle: string): ThreadView | null {
@@ -499,6 +523,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     follow,
     unfollow,
     isFollowing,
+    hasPurchased,
     placeOrder,
     sendMessage,
     makeOffer,
