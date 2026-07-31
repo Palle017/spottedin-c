@@ -128,9 +128,39 @@
   gap: 3px;
 }
 
+.inbox-thread-handle-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .inbox-thread-handle {
   font-size: 15px;
   font-weight: 700;
+}
+
+.inbox-offer-badge {
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+  line-height: 1.4;
+}
+
+.inbox-filter-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px 96px;
+  text-align: center;
+}
+
+.inbox-filter-empty-text {
+  font-size: 15px;
+  color: var(--text-dim);
 }
 
 .inbox-thread-snippet {

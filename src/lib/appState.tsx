@@ -10,7 +10,16 @@ export type OrderItem = { listingId: string; priceInr: number }
 export type Order = { id: string; uuid: string; items: OrderItem[]; totalInr: number; placedAt: number }
 export type ThreadMessage = { id: string; from: 'me' | 'them'; text: string; at: number }
 export type ThreadView = { id: string; handle: string; peerIsReal: boolean; messages: ThreadMessage[] }
-export type Offer = { listingId: string; amountInr: number; at: number }
+export type OfferStatus = 'pending' | 'accepted' | 'declined'
+export type Offer = {
+  id: string
+  listingId: string
+  amountInr: number
+  at: number
+  status: OfferStatus
+  direction: 'made' | 'received'
+  peerHandle: string
+}
 
 export type AppState = {
   likedIds: string[]
@@ -36,6 +45,8 @@ export type AppStateContextValue = AppState & {
   placeOrder: (items: OrderItem[], snapshots: Record<string, { title: string; img: string; size: string }>) => Order | null
   sendMessage: (handle: string, text: string) => void
   makeOffer: (listing: Listing, amountInr: number) => void
+  respondToOffer: (offer: Offer, action: 'accept' | 'decline') => void
+  offersWith: (handle: string) => Offer[]
   threadFor: (handle: string) => ThreadView | null
 }
 
@@ -71,7 +82,17 @@ function toMillis(iso: string): number {
 type LikeRow = { listing_id: string }
 type BagRow = { listing_id: string; added_at: string }
 type FollowRow = { followee_handle: string }
-type OfferRow = { listing_id: string; amount_inr: number; created_at: string }
+type OfferRow = {
+  id: string
+  user_id: string
+  listing_id: string
+  amount_inr: number
+  status: OfferStatus
+  created_at: string
+  seller_id: string | null
+  seller_handle: string
+  buyer: { handle: string } | { handle: string }[] | null
+}
 type OrderItemRow = { listing_id: string; price_inr: number }
 type OrderRow = { id: string; code: string; total_inr: number; placed_at: string; order_items: OrderItemRow[] | null }
 type MessageRow = { id: string; sender_id: string | null; body: string; created_at: string }
@@ -99,6 +120,21 @@ function mapThread(row: ThreadRow, uid: string): ThreadView {
   return { id: row.id, handle, peerIsReal: row.peer_id !== null, messages }
 }
 
+function mapOffer(row: OfferRow, uid: string): Offer {
+  const buyerEmbed = Array.isArray(row.buyer) ? row.buyer[0] : row.buyer
+  const direction: 'made' | 'received' = row.user_id === uid ? 'made' : 'received'
+  const peerHandle = direction === 'made' ? row.seller_handle : buyerEmbed?.handle ?? ''
+  return {
+    id: row.id,
+    listingId: row.listing_id,
+    amountInr: row.amount_inr,
+    at: toMillis(row.created_at),
+    status: row.status,
+    direction,
+    peerHandle,
+  }
+}
+
 async function hydrateAll(uid: string): Promise<AppState> {
   const [likesRes, bagRes, followsRes, ordersRes, threadsRes, offersRes] = await Promise.all([
     supabase.from('likes').select('listing_id').eq('user_id', uid),
@@ -112,7 +148,12 @@ async function hydrateAll(uid: string): Promise<AppState> {
       .from('threads')
       .select('id, owner_id, peer_id, peer_handle, owner:profiles!threads_owner_id_fkey(handle), messages:spotted_messages(id, sender_id, body, created_at)')
       .or(`owner_id.eq.${uid},peer_id.eq.${uid}`),
-    supabase.from('offers').select('listing_id, amount_inr, created_at').eq('user_id', uid),
+    supabase
+      .from('offers')
+      .select(
+        'id, user_id, listing_id, amount_inr, status, created_at, seller_id, seller_handle, buyer:profiles!offers_user_id_fkey(handle)'
+      )
+      .or(`user_id.eq.${uid},seller_id.eq.${uid}`),
   ])
 
   const likedIds = ((likesRes.data ?? []) as LikeRow[]).map((r) => r.listing_id)
@@ -125,11 +166,9 @@ async function hydrateAll(uid: string): Promise<AppState> {
     totalInr: r.total_inr,
     placedAt: toMillis(r.placed_at),
   }))
-  const offers = ((offersRes.data ?? []) as OfferRow[]).map((r) => ({
-    listingId: r.listing_id,
-    amountInr: r.amount_inr,
-    at: toMillis(r.created_at),
-  }))
+  const offers = ((offersRes.data ?? []) as OfferRow[])
+    .map((r) => mapOffer(r, uid))
+    .sort((a, b) => b.at - a.at)
   const threads = ((threadsRes.data ?? []) as ThreadRow[]).map((r) => mapThread(r, uid))
 
   return { likedIds, bag, follows, orders, offers, threads }
@@ -393,16 +432,58 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   function makeOffer(listing: Listing, amountInr: number) {
     if (!requireAuth()) return
     const uid = session!.user.id
-    const offer: Offer = { listingId: listing.id, amountInr, at: Date.now() }
-    setState((prev) => ({ ...prev, offers: [...prev.offers, offer] }))
+    const id = crypto.randomUUID()
+    const seller = sellerFor(listing)
+    const offer: Offer = {
+      id,
+      listingId: listing.id,
+      amountInr,
+      at: Date.now(),
+      status: 'pending',
+      direction: 'made',
+      peerHandle: seller.handle,
+    }
+    setState((prev) => ({ ...prev, offers: [offer, ...prev.offers] }))
     void supabase
       .from('offers')
-      .insert({ id: crypto.randomUUID(), user_id: uid, listing_id: listing.id, amount_inr: amountInr })
+      .insert({
+        id,
+        user_id: uid,
+        listing_id: listing.id,
+        amount_inr: amountInr,
+        seller_id: listing.sellerId ?? null,
+        seller_handle: seller.handle,
+      })
       .then(({ error }) => {
         if (error) console.warn(error)
       })
-    const seller = sellerFor(listing)
     sendMessage(seller.handle, `Offered ₹${amountInr.toLocaleString('en-IN')} for ${listing.brand}`)
+  }
+
+  function respondToOffer(offer: Offer, action: 'accept' | 'decline') {
+    if (!requireAuth()) return
+    if (offer.direction !== 'received' || offer.status !== 'pending') return
+    const status: OfferStatus = action === 'accept' ? 'accepted' : 'declined'
+    setState((prev) => ({
+      ...prev,
+      offers: prev.offers.map((o) => (o.id === offer.id ? { ...o, status } : o)),
+    }))
+    void supabase
+      .from('offers')
+      .update({ status })
+      .eq('id', offer.id)
+      .then(({ error }) => {
+        if (error) console.warn(error)
+      })
+    const text =
+      action === 'accept'
+        ? `Accepted your offer of ₹${offer.amountInr.toLocaleString('en-IN')} — it's yours! Message me here to arrange delivery.`
+        : `Declined your offer of ₹${offer.amountInr.toLocaleString('en-IN')}. Feel free to send another.`
+    sendMessage(offer.peerHandle, text)
+  }
+
+  function offersWith(handle: string): Offer[] {
+    return state.offers.filter((o) => o.peerHandle === handle).sort((a, b) => b.at - a.at)
   }
 
   const value: AppStateContextValue = {
@@ -421,6 +502,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     placeOrder,
     sendMessage,
     makeOffer,
+    respondToOffer,
+    offersWith,
     threadFor,
   }
 

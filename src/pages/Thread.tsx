@@ -4,6 +4,7 @@ import { ChevronLeft, Send } from 'lucide-react'
 import { useAppState } from '../lib/appState'
 import { useListing, useProfileByHandle } from '../lib/useListings'
 import { sellers } from '../data/sellers'
+import OfferCard from '../components/OfferCard'
 import './thread.css'
 
 function formatRelativeTime(at: number): string {
@@ -25,7 +26,7 @@ export default function Thread() {
   const { handle = '' } = useParams<{ handle: string }>()
   const [searchParams] = useSearchParams()
   const listingId = searchParams.get('listing')
-  const { threadFor, sendMessage } = useAppState()
+  const { threadFor, sendMessage, offersWith } = useAppState()
   const { listing } = useListing(listingId ?? '')
   const { profile: realProfile } = useProfileByHandle(handle)
   const fictionalSeller = sellers.find((s) => s.handle === handle)
@@ -33,6 +34,8 @@ export default function Thread() {
     ? `https://picsum.photos/seed/spotted-seller-${handle}/300/300`
     : fictionalSeller?.avatar ?? `https://picsum.photos/seed/${handle}/200/200`
   const messages = threadFor(handle)?.messages ?? []
+  const relevantOffers = offersWith(handle)
+  const offer = relevantOffers[0]
 
   const [input, setInput] = useState('')
 
@@ -75,6 +78,8 @@ export default function Thread() {
           </div>
         </Link>
       )}
+
+      {offer && <OfferCard offer={offer} />}
 
       <div className="thread-messages">
         {messages.map((message, i) => (

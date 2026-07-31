@@ -24,12 +24,20 @@ function formatRelativeTime(at: number): string {
 
 export default function Inbox() {
   const [activeFilter, setActiveFilter] = useState<(typeof FILTERS)[number]>('All')
-  const { threads } = useAppState()
+  const { threads, offersWith } = useAppState()
 
   const sortedThreads = [...threads].sort((a, b) => {
     const aLast = a.messages[a.messages.length - 1]?.at ?? 0
     const bLast = b.messages[b.messages.length - 1]?.at ?? 0
     return bLast - aLast
+  })
+
+  const filteredThreads = sortedThreads.filter((thread) => {
+    const threadOffers = offersWith(thread.handle)
+    if (activeFilter === 'Buying') return threadOffers.some((o) => o.direction === 'made')
+    if (activeFilter === 'Selling') return threadOffers.some((o) => o.direction === 'received')
+    if (activeFilter === 'Messages') return threadOffers.length === 0
+    return true
   })
 
   return (
@@ -59,26 +67,38 @@ export default function Inbox() {
       </div>
 
       {threads.length > 0 ? (
-        <div className="inbox-thread-list">
-          {sortedThreads.map((thread) => {
-            const lastMessage = thread.messages[thread.messages.length - 1]
-            if (!lastMessage) return null
-            const avatar = thread.peerIsReal
-              ? `https://picsum.photos/seed/spotted-seller-${thread.handle}/300/300`
-              : sellers.find((s) => s.handle === thread.handle)?.avatar ??
-                `https://picsum.photos/seed/${thread.handle}/200/200`
-            return (
-              <Link key={thread.id} to={`/inbox/t/${thread.handle}`} className="inbox-thread-row">
-                <img className="inbox-thread-avatar" src={avatar} alt={thread.handle} />
-                <div className="inbox-thread-main">
-                  <span className="inbox-thread-handle">@{thread.handle}</span>
-                  <span className="inbox-thread-snippet">{lastMessage.text}</span>
-                </div>
-                <span className="inbox-thread-time">{formatRelativeTime(lastMessage.at)}</span>
-              </Link>
-            )
-          })}
-        </div>
+        filteredThreads.length > 0 ? (
+          <div className="inbox-thread-list">
+            {filteredThreads.map((thread) => {
+              const lastMessage = thread.messages[thread.messages.length - 1]
+              if (!lastMessage) return null
+              const avatar = thread.peerIsReal
+                ? `https://picsum.photos/seed/spotted-seller-${thread.handle}/300/300`
+                : sellers.find((s) => s.handle === thread.handle)?.avatar ??
+                  `https://picsum.photos/seed/${thread.handle}/200/200`
+              const hasPendingOffer = offersWith(thread.handle).some((o) => o.status === 'pending')
+              return (
+                <Link key={thread.id} to={`/inbox/t/${thread.handle}`} className="inbox-thread-row">
+                  <img className="inbox-thread-avatar" src={avatar} alt={thread.handle} />
+                  <div className="inbox-thread-main">
+                    <div className="inbox-thread-handle-row">
+                      <span className="inbox-thread-handle">@{thread.handle}</span>
+                      {hasPendingOffer && <span className="inbox-offer-badge">Offer</span>}
+                    </div>
+                    <span className="inbox-thread-snippet">{lastMessage.text}</span>
+                  </div>
+                  <span className="inbox-thread-time">{formatRelativeTime(lastMessage.at)}</span>
+                </Link>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="inbox-filter-empty">
+            <p className="inbox-filter-empty-text">
+              No {activeFilter.toLowerCase()} conversations yet.
+            </p>
+          </div>
+        )
       ) : (
         <div className="inbox-empty">
           <div className="inbox-empty-icon-wrap">
