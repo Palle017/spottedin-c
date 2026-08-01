@@ -32,7 +32,7 @@ export default function Sell() {
           <span className="sell-progress-bar" />
           <span className="sell-progress-bar" />
         </div>
-        <button className="sell-close" aria-label="Close" onClick={() => navigate('/')}>
+        <button className="sell-close" aria-label="Close" onClick={() => navigate('/home')}>
           <X size={22} />
         </button>
       </div>

@@ -121,7 +121,7 @@ export default function Bag() {
           <p className="bag-confirmation-id">{placedOrder.id}</p>
           <p className="bag-confirmation-copy">This is a demo — no payment was taken.</p>
           <div className="bag-confirmation-actions">
-            <Link to="/" className="btn btn-primary">
+            <Link to="/home" className="btn btn-primary">
               Keep browsing
             </Link>
             <Link to="/profile" className="btn btn-outline">
@@ -141,7 +141,7 @@ export default function Bag() {
         <div className="bag-empty">
           <ShoppingBag size={64} className="bag-empty-icon" strokeWidth={1.25} />
           <p className="bag-empty-title">Your bag is empty</p>
-          <Link to="/" className="btn btn-primary">
+          <Link to="/home" className="btn btn-primary">
             Start exploring
           </Link>
         </div>

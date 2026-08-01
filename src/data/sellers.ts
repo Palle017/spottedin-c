@@ -23,7 +23,7 @@ export const sellers: Seller[] = [
   {
     handle: user.handle,
     name: user.name,
-    bio: 'Clearing out my closet — mostly denim and streetwear. Fast shipping, easy returns.',
+    bio: 'Clearing out my closet — mostly denim and streetwear. Shipping availability varies by style.',
     avatar: 'https://picsum.photos/seed/spotted-seller-manasa/300/300',
     rating: 4.9,
     reviewCount: 34,
@@ -39,7 +39,7 @@ export const sellers: Seller[] = [
   {
     handle: 'ritu.thrifts',
     name: 'Ritu Sharma',
-    bio: 'Curated pre-loved fashion from Mumbai. Authenticity guaranteed.',
+    bio: 'Curated pre-loved fashion from Mumbai. Listings are shared directly by the seller.',
     avatar: 'https://picsum.photos/seed/spotted-seller-1/300/300',
     rating: 4.8,
     reviewCount: 96,
@@ -70,7 +70,7 @@ export const sellers: Seller[] = [
   {
     handle: 'thriftedbyarjun',
     name: 'Arjun Mehta',
-    bio: 'Sneakerhead selling off my rotation. All authentic, all loved.',
+    bio: 'Selling rotation and daily wear carefully described before listing.',
     avatar: 'https://picsum.photos/seed/spotted-seller-3/300/300',
     rating: 4.6,
     reviewCount: 8,

@@ -1,71 +1,125 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { useAuth } from '../lib/auth'
+import { useAuth, type OAuthProvider } from '../lib/auth'
+import { GoogleMark, FacebookMark } from '../components/OAuthMarks'
+import { safeNext } from '../lib/safeNext'
 import './auth.css'
 
+type Pending = null | 'email' | OAuthProvider
+
 export default function Login() {
-  const { signIn } = useAuth()
+  const { signIn, signInWithOAuth } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const next = searchParams.get('next') || '/profile'
+  const next = safeNext(searchParams.get('next'), '/profile')
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [pending, setPending] = useState<Pending>(null)
+  const busy = pending !== null
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
-    setLoading(true)
+    setPending('email')
     const { error: signInError } = await signIn(email, password)
     if (signInError) {
-      setLoading(false)
+      setPending(null)
       setError(signInError)
       return
     }
     navigate(next)
   }
 
+  async function handleOAuth(provider: OAuthProvider) {
+    setError(null)
+    setPending(provider)
+    // Survives the full-page OAuth round-trip; OAuthReturn in App.tsx consumes it.
+    sessionStorage.setItem('spotted_oauth_next', next)
+    const redirectTo = window.location.origin + window.location.pathname
+    const { error: oauthError } = await signInWithOAuth(provider, { redirectTo })
+    if (oauthError) {
+      sessionStorage.removeItem('spotted_oauth_next')
+      setPending(null)
+      setError(oauthError)
+    }
+    // On success the browser is already navigating to the provider.
+  }
+
   return (
     <div className="auth-page">
-      <h1 className="auth-title">Log in</h1>
+      <div className="auth-card">
+        <h1 className="auth-title">Log in</h1>
+        <p className="auth-subtitle">Welcome back to Spotted</p>
 
-      <form className="auth-form" onSubmit={handleSubmit}>
-        <div className="auth-field">
-          <label htmlFor="login-email">Email</label>
-          <input
-            id="login-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-            required
-          />
+        {error && (
+          <p className="auth-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <div className="auth-oauth">
+          <button
+            type="button"
+            className="auth-oauth-btn"
+            onClick={() => handleOAuth('google')}
+            disabled={busy}
+            aria-busy={pending === 'google'}
+          >
+            <GoogleMark />
+            <span>{pending === 'google' ? 'Redirecting…' : 'Continue with Google'}</span>
+          </button>
+          <button
+            type="button"
+            className="auth-oauth-btn"
+            onClick={() => handleOAuth('facebook')}
+            disabled={busy}
+            aria-busy={pending === 'facebook'}
+          >
+            <FacebookMark />
+            <span>{pending === 'facebook' ? 'Redirecting…' : 'Continue with Facebook'}</span>
+          </button>
         </div>
 
-        <div className="auth-field">
-          <label htmlFor="login-password">Password</label>
-          <input
-            id="login-password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-            required
-          />
+        <div className="auth-divider">
+          <span>or continue with email</span>
         </div>
 
-        {error && <p className="auth-error">{error}</p>}
+        <form className="auth-form" onSubmit={handleSubmit}>
+          <div className="auth-field">
+            <label htmlFor="login-email">Email</label>
+            <input
+              id="login-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              required
+            />
+          </div>
 
-        <button type="submit" className="btn btn-primary auth-submit" disabled={loading}>
-          {loading ? 'Logging in…' : 'Log in'}
-        </button>
-      </form>
+          <div className="auth-field">
+            <label htmlFor="login-password">Password</label>
+            <input
+              id="login-password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+            />
+          </div>
 
-      <p className="auth-footer">
-        New here? <Link to={`/signup?next=${encodeURIComponent(next)}`}>Sign up</Link>
-      </p>
+          <button type="submit" className="btn btn-primary auth-submit" disabled={busy} aria-busy={pending === 'email'}>
+            {pending === 'email' ? 'Logging in…' : 'Log in'}
+          </button>
+        </form>
+
+        <p className="auth-footer">
+          New here? <Link to={`/signup?next=${encodeURIComponent(next)}`}>Sign up</Link>
+        </p>
+      </div>
     </div>
   )
 }

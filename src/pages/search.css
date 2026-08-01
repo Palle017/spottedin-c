@@ -55,6 +55,21 @@
   font-weight: 700;
 }
 
+.search-page-kicker {
+  margin-bottom: 4px;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.search-page-title {
+  margin-bottom: 6px;
+  font-size: 28px;
+  line-height: 1.1;
+}
+
 .search-page-browse {
   font-size: 22px;
   font-weight: 700;

@@ -586,3 +586,49 @@ future single-item purchase path. New derived helper `hasPurchased(listingId): b
 |---|---|
 | scaffold (this round) | supabase/round4-offer-checkout.sql, src/lib/appState.tsx, src/lib/useListings.ts, src/data/mock.ts (Listing type only), CONTRACT.md |
 | Agent B | src/components/OfferCard.tsx, src/components/OfferCard.css, src/components/OfferCheckout.tsx (new), src/components/OfferCheckout.css (new), src/pages/Product.tsx, src/pages/product.css |
+
+## Round 5 — public landing + unified sign-in
+
+Adds a public marketing page and consolidates sign-in, without changing any marketplace
+screen's behavior.
+
+- **Routes:** `/` now renders `src/pages/Landing.tsx` (new, full-width public landing); the
+  marketplace feed (`src/pages/Home.tsx`) moves to `/home`. `AppShell` gives `/` the
+  `app-shell--full` modifier (uncaps the 430px column, `src/styles/global.css`) and hides
+  `BottomNav` on `/`, `/login`, and `/signup` (in addition to the existing `/sell`,
+  `/sell/new`, `/onboarding/*`). Home's SEO `canonicalPath` is `/home`; RouteIndexingPolicy
+  lets `/` and `/home` own their indexing.
+- **Internal "go to feed" links repointed `/` → `/home`:** BottomNav Home tab; the
+  breadcrumbs/empty-state/CTAs in Bag, Category, Product, Shop, Likes, Profile (Purchases
+  empty state); Sell's close button; OfferCheckout "keep browsing"; and onboarding
+  Sizes/Brands. Profile's post-logout `navigate('/')` stays on the public landing by design.
+- **Auth:** `src/lib/auth.tsx` gains `signInWithOAuth(provider, { redirectTo })` wrapping
+  `supabase.auth.signInWithOAuth` (`provider` = `'google' | 'facebook'`, exported type
+  `OAuthProvider`). `Login.tsx` renders Google + Facebook buttons (inline SVG marks, no
+  remote assets) above the email/password form, with per-action loading, disabled-while-busy,
+  and a `role="alert"` error region. `src/lib/safeNext.ts` validates the `next` redirect as
+  an internal path; Login stashes it in `sessionStorage` before the OAuth round-trip and
+  `OAuthReturn` (in `App.tsx`) consumes it once the session settles. No provider secrets in
+  the client.
+- **`flowType: 'pkce'`** is set explicitly in `src/lib/supabase.ts`. The auth-js default is
+  `implicit`, which returns the session in the URL fragment (`#access_token=…`) — the same
+  place `HashRouter` reads the route from, so the OAuth callback lands on an unmatched path.
+  PKCE returns `?code=…` in the query string, which the router ignores. auth-js also throws
+  a mismatch error if the client's `flowType` disagrees with the callback URL shape, so this
+  must stay in sync with however Supabase is configured. Side effect: a signup-confirmation
+  link opened in a *different* browser than the one that signed up still confirms the account
+  server-side but cannot establish a session there — the user logs in afterwards, which is
+  what `Signup.tsx`'s confirm state already instructs.
+- **Catch-all route:** `<Route path="*">` redirects to `/`. Without it an unmatched hash
+  renders an empty shell instead of a page.
+- **Unexecuted external gate:** Google and Facebook must be enabled in the Supabase
+  dashboard (Authentication → Providers) with each provider's client credentials and the
+  redirect/callback URL (`window.location.origin + pathname`). This is out of repo scope and
+  is NOT performed here; until done, the social buttons return the provider's "not enabled"
+  error.
+
+### File ownership — Round 5
+
+| Agent | Owns |
+|---|---|
+| landing-auth | src/pages/Landing.tsx (new), src/pages/landing.css (new), src/lib/safeNext.ts (new), src/App.tsx, src/components/BottomNav.tsx, src/pages/Home.tsx, src/pages/Login.tsx, src/pages/Signup.tsx, src/pages/auth.css, src/lib/auth.tsx, src/lib/supabase.ts (`flowType` only), src/styles/global.css, README.md, CONTRACT.md, and the `/` → `/home` link repoints listed above |

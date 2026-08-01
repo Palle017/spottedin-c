@@ -4,6 +4,7 @@ import SearchBar from '../components/SearchBar'
 import Chip from '../components/Chip'
 import FilterBar from '../components/FilterBar'
 import ProductCard from '../components/ProductCard'
+import { INDIAN_CATEGORIES, normalizeCategory } from '../data/taxonomy'
 import { useListings, searchListings } from '../lib/useListings'
 import { applyFilters, emptyFilters, type Filters, type Sort } from '../lib/filters'
 import './search.css'
@@ -14,15 +15,18 @@ export default function Search() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const q = searchParams.get('q') ?? ''
+  const categorySlug = normalizeCategory(searchParams.get('category') ?? '')
+  const category = INDIAN_CATEGORIES.find((item) => item.slug === categorySlug)
 
   const { listings, loading } = useListings()
   const [filters, setFilters] = useState<Filters>(emptyFilters)
   const [sort, setSort] = useState<Sort>('newest')
 
-  const searched = useMemo(
-    () => (q.trim() ? searchListings(listings, q) : listings),
-    [listings, q]
-  )
+  const searched = useMemo(() => {
+    const queryMatches = q.trim() ? searchListings(listings, q) : listings
+    if (!category) return queryMatches
+    return queryMatches.filter((listing) => normalizeCategory(listing.category ?? '') === category.slug)
+  }, [listings, q, category])
   const results = useMemo(() => applyFilters(searched, filters, sort), [searched, filters, sort])
 
   function goToBrand(brand: string) {
@@ -50,7 +54,15 @@ export default function Search() {
       </div>
 
       <div className="search-page-heading">
-        {q.trim() ? (
+        {category ? (
+          <>
+            <p className="search-page-kicker">Category</p>
+            <h1 className="search-page-title">{category.label}</h1>
+            <p className="search-page-count">
+              <strong>{results.length}</strong> {results.length === 1 ? 'listing' : 'listings'} available
+            </p>
+          </>
+        ) : q.trim() ? (
           <p className="search-page-count">
             <strong>{results.length}</strong> results for '{q}'
           </p>
@@ -65,7 +77,9 @@ export default function Search() {
 
       {!loading && results.length === 0 ? (
         <div className="search-page-empty">
-          <p className="search-page-empty-text">No results for '{q}'</p>
+          <p className="search-page-empty-text">
+            {category ? `No ${category.label.toLowerCase()} are available right now.` : `No results for '${q}'`}
+          </p>
           <button
             type="button"
             className="btn btn-primary search-page-clear-btn"

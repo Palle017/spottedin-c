@@ -21,15 +21,36 @@ npm run build    # production build (base './', GitHub Pages ready)
 
 | Route | Screen |
 |---|---|
-| `/` | Home feed (search, promo strip, greeting, 2-col listing grid) |
+| `/` | Public landing page (full-width marketing page, no nav) |
+| `/home` | Home feed (search, promo strip, greeting, 2-col listing grid) |
+| `/login` | Sign in — Google, Facebook, and email/password (no nav) |
+| `/signup` | Email sign-up (no nav) |
 | `/discover` | Discover (hero carousel, outfits module, categories) |
 | `/sell` | Sell splash (no-fees onboarding, no nav) |
 | `/inbox` | Inbox (filter chips, empty state) |
 | `/profile` | Profile (tabs, stats, earnings, promo card, empty listings) |
-| `/onboarding/sizes` | First-visit sizes picker (light theme) |
+| `/onboarding/sizes` | Sizes picker (light theme) |
 | `/onboarding/brands` | Brand picker → feed (light theme) |
 
-First visit redirects to onboarding; `localStorage.spotted_onboarded` gates it.
+`/` is the public landing; the marketplace feed lives at `/home`, and the floating
+`BottomNav` is hidden on the landing and on the auth routes (`/login`, `/signup`).
+
+## Auth
+
+`/login` offers Google, Facebook, and email/password sign-in; `/signup` keeps email
+sign-up. Social sign-in uses Supabase OAuth (`supabase.auth.signInWithOAuth`) — no
+provider secrets live in the app. The `next` redirect target is validated as an internal
+path (`src/lib/safeNext.ts`) and preserved across the OAuth round-trip via sessionStorage.
+
+The Supabase client sets `flowType: 'pkce'` because the app uses `HashRouter`: the default
+implicit flow returns the session in the URL fragment, which is where the router reads the
+route from, so the callback would land on an unmatched path. PKCE returns `?code=…` in the
+query string instead.
+
+Google and Facebook must be enabled in the Supabase dashboard (Authentication →
+Providers), with each provider's client ID/secret and the redirect/callback URL
+configured there. That dashboard step is external to this repo and is **not** performed by
+the app — until it is done, the social buttons surface the provider's "not enabled" error.
 
 ## Backend
 

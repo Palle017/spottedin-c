@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
+import { listingPath } from '../lib/listingUrls'
 import { CONDITIONS } from '../data/sellers'
 import './sellnew.css'
 
@@ -125,7 +126,7 @@ export default function SellNew() {
       return
     }
 
-    navigate(`/p/${listingId}`)
+    navigate(listingPath(listingId, title))
   }
 
   return (

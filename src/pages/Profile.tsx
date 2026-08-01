@@ -250,7 +250,7 @@ export default function Profile() {
               (sortedOrders.length === 0 ? (
                 <div className="profile-empty-simple">
                   <p className="profile-empty-simple-copy">No purchases yet</p>
-                  <Link to="/" className="btn btn-primary profile-empty-btn">
+                  <Link to="/home" className="btn btn-primary profile-empty-btn">
                     Browse
                   </Link>
                 </div>

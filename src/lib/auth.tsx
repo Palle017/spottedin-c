@@ -20,8 +20,11 @@ export type AuthContextValue = {
   loading: boolean
   signUp: (email: string, password: string, handle: string, name: string) => Promise<{ error: string | null }>
   signIn: (email: string, password: string) => Promise<{ error: string | null }>
+  signInWithOAuth: (provider: OAuthProvider, options?: { redirectTo?: string }) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
 }
+
+export type OAuthProvider = 'google' | 'facebook'
 
 type ProfileRow = {
   id: string
@@ -158,6 +161,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error?.message ?? null }
   }
 
+  // Redirects the browser to the provider on success; only returns here when the request
+  // is rejected before the redirect (e.g. the provider isn't enabled in Supabase).
+  async function signInWithOAuth(
+    provider: OAuthProvider,
+    options?: { redirectTo?: string },
+  ): Promise<{ error: string | null }> {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: options?.redirectTo },
+    })
+    return { error: error?.message ?? null }
+  }
+
   async function signOut(): Promise<void> {
     await supabase.auth.signOut()
   }
@@ -169,6 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     signUp,
     signIn,
+    signInWithOAuth,
     signOut,
   }
 

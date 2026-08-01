@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { listings as mockListings, myListings, mySold, type Listing } from '../data/mock'
 import { describeListing } from '../data/sellers'
+import { normalizeCategory } from '../data/taxonomy'
 import type { Profile } from './auth'
 
 const STORAGE_BASE = 'https://masdygvcssrtwseopfmj.supabase.co/storage/v1/object/public/listing-images/'
@@ -13,6 +14,7 @@ type ListingRow = {
   title: string
   size: string | null
   price_inr: number
+  category?: string | null
   likes: number
   image_path: string | null
   created_at: string
@@ -25,7 +27,9 @@ type ListingRow = {
 // connect listings to profiles — the direct seller_id one, and an indirect one
 // via a pre-existing `favorites` table — so PostgREST can't auto-disambiguate.
 const LISTING_COLUMNS =
-  'id,title,size,price_inr,likes,image_path,created_at,seller_id,seller:profiles!listings_seller_id_fkey(handle,name,bio,rating,sales),status'
+  'id,title,size,price_inr,category,likes,image_path,created_at,seller_id,seller:profiles!listings_seller_id_fkey(handle,name,bio,rating,sales),status'
+
+const USE_MOCK_DATA = import.meta.env.DEV || import.meta.env.VITE_SPOTTED_MOCK_DATA === 'true'
 
 function resolveImage(row: ListingRow): string {
   if (row.image_path) {
@@ -42,6 +46,7 @@ function mapRow(row: ListingRow): Listing {
     brand: row.title,
     size: row.size ?? '',
     price: row.price_inr,
+    category: row.category ? normalizeCategory(row.category) : 'other',
     likes: row.likes,
     img: resolveImage(row),
     sellerId: row.seller_id ?? undefined,
@@ -55,9 +60,12 @@ function mapRow(row: ListingRow): Listing {
 }
 
 export function useListings(): { listings: Listing[]; loading: boolean; source: 'live' | 'mock' } {
-  const [listings, setListings] = useState<Listing[]>(mockListings)
+  const fallbackListings = USE_MOCK_DATA ? mockListings : []
+  const [listings, setListings] = useState<Listing[]>(fallbackListings)
   const [loading, setLoading] = useState(true)
-  const [source, setSource] = useState<'live' | 'mock'>('mock')
+  const [source, setSource] = useState<'live' | 'mock'>(
+    USE_MOCK_DATA ? 'mock' : 'live'
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -73,8 +81,8 @@ export function useListings(): { listings: Listing[]; loading: boolean; source: 
       if (cancelled) return
 
       if (error || !data || data.length === 0) {
-        setListings(mockListings)
-        setSource('mock')
+        setListings(fallbackListings)
+        setSource(USE_MOCK_DATA ? 'mock' : 'live')
         setLoading(false)
         return
       }
@@ -99,7 +107,7 @@ export function useListings(): { listings: Listing[]; loading: boolean; source: 
   return { listings, loading, source }
 }
 
-const LOCAL_LISTINGS: Listing[] = [...mockListings, ...myListings, ...mySold]
+const LOCAL_LISTINGS: Listing[] = USE_MOCK_DATA ? [...mockListings, ...myListings, ...mySold] : []
 
 export function useListing(id: string): { listing: Listing | null; loading: boolean } {
   const [listing, setListing] = useState<Listing | null>(() => LOCAL_LISTINGS.find((l) => l.id === id) ?? null)

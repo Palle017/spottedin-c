@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import { safeNext } from '../lib/safeNext'
 import './auth.css'
 
 function handleFromEmail(email: string): string {
@@ -12,7 +13,7 @@ export default function Signup() {
   const { signUp, session } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const next = searchParams.get('next') || '/profile'
+  const next = safeNext(searchParams.get('next'), '/profile')
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -137,7 +138,11 @@ export default function Signup() {
           />
         </div>
 
-        {error && <p className="auth-error">{error}</p>}
+        {error && (
+          <p className="auth-error" role="alert">
+            {error}
+          </p>
+        )}
 
         <button type="submit" className="btn btn-primary auth-submit" disabled={loading}>
           {loading ? 'Signing up…' : 'Sign up'}
