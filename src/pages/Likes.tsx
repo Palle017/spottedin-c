@@ -30,7 +30,7 @@ export default function Likes() {
           </div>
           <h3 className="likes-empty-title">Nothing liked yet</h3>
           <p className="likes-empty-copy">Tap the heart on any item to save it here</p>
-          <Link to="/" className="btn btn-primary likes-empty-btn">
+          <Link to="/home" className="btn btn-primary likes-empty-btn">
             Explore
           </Link>
         </div>

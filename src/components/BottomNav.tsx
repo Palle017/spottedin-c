@@ -3,7 +3,7 @@ import { House, Search, Plus, Mail, User } from 'lucide-react'
 import './BottomNav.css'
 
 const items = [
-  { to: '/', label: 'Home', icon: House, end: true },
+  { to: '/home', label: 'Home', icon: House, end: true },
   { to: '/discover', label: 'Discover', icon: Search, end: false },
   { to: '/sell', label: 'Sell', icon: Plus, end: false },
   { to: '/inbox', label: 'Inbox', icon: Mail, end: false },

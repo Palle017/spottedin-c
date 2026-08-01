@@ -40,7 +40,7 @@ export default function Category() {
     return (
       <main className="category-page">
         <nav className="category-breadcrumbs" aria-label="Breadcrumb">
-          <Link to="/">Home</Link>
+          <Link to="/home">Home</Link>
           <ChevronRight size={14} aria-hidden="true" />
           <span aria-current="page">Category not found</span>
         </nav>
@@ -48,7 +48,7 @@ export default function Category() {
           <p className="category-kicker">That category is not in our closet</p>
           <h1>Browse a category that exists</h1>
           <p>The address may be outdated or mistyped. Start from the current Indian fashion categories.</p>
-          <Link to="/" className="btn btn-primary category-state-action">
+          <Link to="/home" className="btn btn-primary category-state-action">
             Browse categories
           </Link>
         </section>
@@ -59,7 +59,7 @@ export default function Category() {
   return (
     <main className="category-page">
       <nav className="category-breadcrumbs" aria-label="Breadcrumb">
-        <Link to="/">Home</Link>
+        <Link to="/home">Home</Link>
         <ChevronRight size={14} aria-hidden="true" />
         <span aria-current="page">{category.label}</span>
       </nav>

@@ -82,6 +82,11 @@ img {
   overflow-x: hidden;
 }
 
+/* Public landing breaks out of the 430px marketplace column to a full-width layout. */
+.app-shell--full {
+  max-width: none;
+}
+
 h1, h2, h3 {
   font-weight: 800;
   letter-spacing: -0.02em;

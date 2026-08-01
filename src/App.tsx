@@ -1,9 +1,11 @@
 import { useEffect } from 'react'
-import { HashRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { HashRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom'
 import BottomNav from './components/BottomNav'
 import { supabase } from './lib/supabase'
-import { AuthProvider } from './lib/auth'
+import { AuthProvider, useAuth } from './lib/auth'
 import { AppStateProvider } from './lib/appState'
+import { safeNext } from './lib/safeNext'
+import Landing from './pages/Landing'
 import Home from './pages/Home'
 import Discover from './pages/Discover'
 import Sell from './pages/Sell'
@@ -29,6 +31,7 @@ function RouteIndexingPolicy() {
   useEffect(() => {
     const pageOwnsIndexing =
       location.pathname === '/' ||
+      location.pathname === '/home' ||
       location.pathname.startsWith('/category/') ||
       location.pathname.startsWith('/listing/') ||
       location.pathname.startsWith('/p/')
@@ -41,9 +44,31 @@ function RouteIndexingPolicy() {
   return null
 }
 
+// After an OAuth round-trip the browser reloads at the app root with a fresh session but
+// no in-memory `next`. We stash the intended destination in sessionStorage before leaving
+// (see Login) and consume it here once the session settles.
+function OAuthReturn() {
+  const { isAuthed } = useAuth()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (!isAuthed) return
+    const pending = sessionStorage.getItem('spotted_oauth_next')
+    if (!pending) return
+    sessionStorage.removeItem('spotted_oauth_next')
+    navigate(safeNext(pending), { replace: true })
+  }, [isAuthed, navigate])
+
+  return null
+}
+
 function AppShell() {
   const location = useLocation()
+  const isLanding = location.pathname === '/'
   const hideNav =
+    isLanding ||
+    location.pathname === '/login' ||
+    location.pathname === '/signup' ||
     location.pathname === '/sell' ||
     location.pathname === '/sell/new' ||
     location.pathname.startsWith('/onboarding')
@@ -66,10 +91,12 @@ function AppShell() {
   }, [location.pathname])
 
   return (
-    <div className="app-shell">
+    <div className={isLanding ? 'app-shell app-shell--full' : 'app-shell'}>
       <RouteIndexingPolicy />
+      <OAuthReturn />
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Landing />} />
+        <Route path="/home" element={<Home />} />
         <Route path="/discover" element={<Discover />} />
         <Route path="/sell" element={<Sell />} />
         <Route path="/inbox" element={<Inbox />} />

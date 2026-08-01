@@ -65,14 +65,14 @@ export default function Brands() {
   const skip = () => {
     writePrefs({ brands: Array.from(selected) })
     localStorage.setItem(ONBOARDED_KEY, 'true')
-    navigate('/')
+    navigate('/home')
   }
 
   const seeMyFeed = () => {
     if (selected.size < 1) return
     writePrefs({ brands: Array.from(selected) })
     localStorage.setItem(ONBOARDED_KEY, 'true')
-    navigate('/')
+    navigate('/home')
   }
 
   return (

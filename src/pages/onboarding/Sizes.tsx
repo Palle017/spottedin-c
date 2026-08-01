@@ -94,7 +94,7 @@ export default function Sizes() {
   const skip = () => {
     writePrefs({ sizes: Array.from(new Set(Array.from(selected, keyToSizeLabel))) })
     localStorage.setItem(ONBOARDED_KEY, 'true')
-    navigate('/')
+    navigate('/home')
   }
 
   const next = () => {

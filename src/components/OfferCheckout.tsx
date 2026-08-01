@@ -42,7 +42,7 @@ export default function OfferCheckout({ offer, listing, open, onClose }: OfferCh
 
   function handleKeepBrowsing() {
     onClose()
-    navigate('/')
+    navigate('/home')
   }
 
   return (

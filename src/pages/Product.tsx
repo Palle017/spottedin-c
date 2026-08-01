@@ -95,7 +95,7 @@ export default function Product() {
         <p className="product-notfound-kicker">Listing unavailable</p>
         <h1>This item cannot be found</h1>
         <p className="product-notfound-text">It may have been removed, or the address may be incorrect.</p>
-        <Link to="/" className="btn btn-primary">
+        <Link to="/home" className="btn btn-primary">
           Browse current listings
         </Link>
       </main>
@@ -151,7 +151,7 @@ export default function Product() {
   return (
     <div className="product-page">
       <nav className="product-breadcrumb" aria-label="Breadcrumb">
-        <Link to="/">Home</Link>
+        <Link to="/home">Home</Link>
         <ChevronRight size={14} aria-hidden="true" />
         {category ? (
           <Link to={`/category/${category.slug}`}>{category.label}</Link>

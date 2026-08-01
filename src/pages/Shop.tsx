@@ -62,7 +62,7 @@ export default function Shop() {
     return (
       <div className="shop-not-found">
         <p className="shop-not-found-title">Shop not found</p>
-        <Link to="/" className="btn btn-primary">
+        <Link to="/home" className="btn btn-primary">
           Back
         </Link>
       </div>

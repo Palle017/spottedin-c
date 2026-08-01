@@ -72,7 +72,7 @@ export default function Home() {
       title: 'Buy & Sell Pre-Owned Indian Clothing | SPOTTED',
       description:
         'Shop and resell sarees, lehengas, kurtas, sherwanis and Indian wedding wear across the United States and India.',
-      canonicalPath: '/',
+      canonicalPath: '/home',
     })
   }, [])
 
