@@ -10,8 +10,9 @@ word "Depop", its logo, or its imagery anywhere in this repo.
 
 - Vite 5 + React 18 + TypeScript, `react-router-dom` (HashRouter), `lucide-react` icons.
 - Hand-rolled CSS (plain .css files, CSS variables). No Tailwind, no UI kits.
-- Only deps allowed: `react`, `react-dom`, `react-router-dom`, `lucide-react` (+ dev:
-  vite, @vitejs/plugin-react, typescript, @types/react, @types/react-dom). NO OTHERS.
+- Only deps allowed: `react`, `react-dom`, `react-router-dom`, `lucide-react`,
+  `@supabase/supabase-js` (+ dev: vite, @vitejs/plugin-react, typescript, @types/react,
+  @types/react-dom). NO OTHERS.
 - Verify with `npx tsc --noEmit` (screen agents) and `npm run build` (integrate agent).
 - Vite `base: './'` so GitHub Pages works.
 
@@ -193,3 +194,395 @@ FabIndia, Sabyasachi, Zara, H&M, Uniqlo. Sticky bottom pill "See my feed" (gray 
 Screen agents: do not run `npm install` or `npm run build`; verify with
 `npx tsc --noEmit` only. Do not modify package.json, App.tsx, global.css, or another
 agent's files — if you need a shared change, note it in your report instead.
+
+## Round 1 functionality (added 2026-07-31)
+
+Persistence this round is localStorage only via the shared context below — no Supabase
+schema changes. `useListings` (live listings) and the `app_opens` ping are unchanged.
+
+### `src/lib/appState.tsx`
+
+A React context + `<AppStateProvider>` component, wired into `App.tsx` wrapping
+`<AppShell>`. State auto-persists to `localStorage` key `spotted_state_v1` on every
+change and hydrates on mount.
+
+State shape:
+
+```ts
+type AppState = {
+  likedIds: string[]
+  bag: { listingId: string; addedAt: number }[]
+  follows: string[]                      // seller handles
+  orders: { id: string; items: { listingId: string; priceInr: number }[]; totalInr: number; placedAt: number }[]
+  threads: Record<string, { from: 'me' | 'them'; text: string; at: number }[]>   // keyed by seller handle
+  offers: { listingId: string; amountInr: number; at: number }[]
+}
+```
+
+`useAppState()` returns the state fields above plus:
+
+- `toggleLike(id: string): void`
+- `isLiked(id: string): boolean`
+- `likeCountFor(listing: Listing): number` — `listing.likes + (isLiked(listing.id) ? 1 : 0)`
+- `addToBag(id: string): void`
+- `removeFromBag(id: string): void`
+- `bagCount: number`
+- `follow(handle: string): void`
+- `unfollow(handle: string): void`
+- `isFollowing(handle: string): boolean`
+- `placeOrder(items: {listingId: string; priceInr: number}[]): Order` — clears bag,
+  generates id `'SP-' + 6 random alphanumeric chars`, appends to `orders`
+- `sendMessage(handle: string, text: string): void` — appends a `'me'` message; after
+  ~1.2s auto-appends ONE canned `'them'` reply, cycling per-thread reply count: 1st
+  reply "Hi! Yes, it's still available 😊", 2nd "Ships in 2–3 days anywhere in India.",
+  3rd+ "Sounds good — feel free to make an offer!"
+- `makeOffer(listingId: string, amountInr: number): void` — records the offer AND
+  calls `sendMessage(sellerForListing(listingId).handle, 'Offered ₹' + amountInr.toLocaleString('en-IN') + ' for ' + title)`
+  (title = the local listing's `brand`, or `'this item'` if the listing isn't in the
+  local mock/myListings/mySold set — live Supabase-only listings fall back to that
+  generic title). `sendMessage` already fires the auto-reply, so this does not
+  double-fire it.
+
+Also exported: `BagItem`, `OrderItem`, `Order`, `ThreadMessage`, `Offer`, `AppState`,
+`AppStateContextValue` types.
+
+### `src/data/sellers.ts`
+
+```ts
+type Seller = { handle: string; name: string; bio: string; avatar: string; rating: number;
+  reviewCount: number; sold: number; followers: number; following: number;
+  reviews: { reviewer: string; stars: number; ago: string; text: string }[] }
+```
+
+`sellers`: exactly 5 — `'manasa'` (reuses `user.name`/`user.handle` from `mock.ts`) plus
+4 fictional handles: `ritu.thrifts`, `bombayvintage`, `thriftedbyarjun`, `closetofpriya`
+(picsum avatar seeds `spotted-seller-1`..`spotted-seller-4`; manasa's seed is
+`spotted-seller-manasa`).
+
+`CONDITIONS = ['Brand new', 'Like new', 'Used – excellent', 'Used – good'] as const`
+(also exported as type `Condition`).
+
+Pure, deterministic helpers (char-code-sum hash mod N — works for any listing id,
+including Supabase uuids):
+
+- `sellerForListing(listingId: string): Seller` — hash mod 4 over the 4 non-manasa
+  sellers only.
+- `conditionForListing(id: string): Condition` — hash mod 4 over `CONDITIONS`.
+- `describeListing(listing: Listing): { text: string; hashtags: string[] }` — template
+  sentence from brand/size/condition; `hashtags = [slugify(brand), 'thrift',
+  'size' + slugify(size), 'spottedfinds']` (slugify = lowercase, non-alphanumerics
+  stripped, no separators — e.g. `#poloralphlauren`).
+
+### `src/lib/filters.ts`
+
+```ts
+type Filters = { brands: string[]; sizes: string[];
+  price: 'any' | 'u500' | '500to1500' | '1500to3000' | 'over3000';
+  conditions: string[]; onSale: boolean }
+type Sort = 'newest' | 'priceAsc' | 'priceDesc' | 'mostLiked'
+```
+
+`emptyFilters: Filters` — all empty/`'any'`/`false`.
+`applyFilters(listings: Listing[], filters: Filters, sort: Sort): Listing[]` — pure;
+condition filter uses `conditionForListing`; `onSale` = listing has `originalPrice`;
+`'newest'` = input order unchanged; price bands are inclusive ranges in rupees
+(e.g. `500to1500` = 500–1500 inclusive, boundaries overlap adjacent bands by design).
+
+### `src/components/BottomSheet.tsx` + `.css`
+
+Props `{ open: boolean; onClose: () => void; title?: string; children: React.ReactNode }`.
+Fixed full-screen overlay `rgba(0,0,0,.5)`, sheet slides up from the bottom, bg
+`--surface`, top corners radius 16px, drag-handle bar centered at top, content
+max-width 430px centered on desktop. Tapping the overlay (not the sheet) calls
+`onClose`.
+
+### `src/components/FilterBar.tsx` + `.css`
+
+Props `{ listings: Listing[]; filters: Filters; onChange: (f: Filters) => void; sort: Sort; onSort: (s: Sort) => void }`.
+Horizontally scrollable chip row: Brand, Size, Price, Condition, "On sale" toggle,
+plus a right-aligned Sort chip (`ArrowUpDown` icon). Brand/Size options are the unique
+values present in the `listings` prop; Condition options are `CONDITIONS`; Price
+options are the 4 non-`'any'` bands. Active filters render selected with a count
+suffix, e.g. "Brand · 2" (Price shows "Price · 1" when not `'any'`). Each chip
+(except "On sale", which toggles inline, and Sort) opens a `BottomSheet` with
+multi-select `Chip` options reflecting live filter state, a white pill
+"Show N results" (`N = applyFilters(listings, filters, sort).length`, live as chips
+are tapped) that closes the sheet, and a text "Clear" button that resets just that
+filter field. The Sort sheet is single-select; tapping an option applies it via
+`onSort` and closes the sheet immediately (no separate confirm step, since sort
+doesn't change the result count). No Category or Color chips (no data to filter on).
+
+### `ProductCard.tsx` / `SearchBar.tsx` rewire notes
+
+- `ProductCard`: whole card is now `<Link to={'/p/' + listing.id}>`. The heart button's
+  `onClick` calls `e.preventDefault()` + `e.stopPropagation()` before `toggleLike(id)`
+  from `useAppState()`, so it doesn't navigate. Heart fills `--accent` when liked; the
+  count shown is `likeCountFor(listing)` when liked, otherwise `listing.likes`.
+- `SearchBar`: text input is now controlled, with new optional props
+  `{ initialQuery?: string; onSubmit?: (q: string) => void }`. On submit (Enter or
+  tapping the search icon), if `onSubmit` is not passed, it navigates to
+  `'/search?q=' + encodeURIComponent(query)`. `rightIcons` override behavior is
+  unchanged; when not passed, the default capsule is now a `Heart` → `Link to="/likes"`
+  and a `ShoppingBag` → `Link to="/bag"` with an `--accent` circular badge showing
+  `bagCount` (from `useAppState`) when `bagCount > 0`, hidden otherwise.
+
+### `mock.ts` / `useListings.ts` extensions
+
+- `mock.ts` adds `myListings: Listing[]` (4 items, ids `my-1`..`my-4`, picsum seeds
+  `spotted-my-1`..`spotted-my-4`) and `mySold: Listing[]` (2 items, ids `sold-1`,
+  `sold-2`, picsum seeds `spotted-sold-1`, `spotted-sold-2`).
+- `useListings.ts` adds `useListing(id: string): { listing: Listing | null; loading: boolean }`
+  — checks mock `listings` + `myListings` + `mySold` first by id; on miss, queries
+  Supabase `listings` for that single id and maps it with the same mapping
+  `useListings` already uses; `null` on error or true miss. Also adds pure
+  `searchListings(listings: Listing[], q: string): Listing[]` — case-insensitive
+  substring match against brand, size, and `describeListing(listing).hashtags`
+  (leading `'#'` stripped from `q` before hashtag matching).
+
+### New stub routes (scaffold2, real content owned by Round 1 agents below)
+
+| Route | File |
+|---|---|
+| `/p/:id` | src/pages/Product.tsx |
+| `/shop/:handle` | src/pages/Shop.tsx |
+| `/search` | src/pages/Search.tsx |
+| `/likes` | src/pages/Likes.tsx |
+| `/bag` | src/pages/Bag.tsx |
+| `/inbox/t/:handle` | src/pages/Thread.tsx |
+
+`BottomNav` stays visible on all of these (not added to the `hideNav` list).
+
+### File ownership — Round 1 parallel agents
+
+| Agent | Owns |
+|---|---|
+| product | src/pages/Product.tsx, src/pages/product.css |
+| shop | src/pages/Shop.tsx, src/pages/shop.css |
+| search | src/pages/Search.tsx, src/pages/search.css |
+| bag | src/pages/Bag.tsx, src/pages/bag.css |
+| likes-profile | src/pages/Likes.tsx, src/pages/likes.css, src/pages/Profile.tsx, src/pages/profile.css |
+| inbox | src/pages/Inbox.tsx, src/pages/inbox.css, src/pages/Thread.tsx, src/pages/thread.css |
+
+## Round 2
+
+Real accounts via Supabase Auth replace the localStorage-only Round 1 state. `spotted_state_v1`
+is orphaned — never read or written again. SQL is written but NOT applied by any agent (no
+agent has DB credentials); `supabase/round2.sql` is self-contained for a human to run in the
+Supabase SQL editor. Email confirmation may be on or off — never assume a session exists
+immediately after `signUp`. Profile creation happens lazily via `ensureProfile()` on the
+`SIGNED_IN` event. Client-generated UUIDs (`crypto.randomUUID()`) for orders/threads/messages/
+offers. Optimistic local state update first, background Supabase write second — write errors
+just `console.warn`, never block the UI. `listing_id` columns are `text` with no FK — mock ids
+(`'1'`, `'my-3'`) and Supabase uuids both work. Like counts stay client-additive:
+`listing.likes + (isLiked ? 1 : 0)` — no DB trigger. Never use "Depop" name/logo/imagery.
+Spotted branding, ₹ prices (`toLocaleString('en-IN')`) throughout. No new npm deps beyond
+react/react-dom/react-router-dom/lucide-react/@supabase/supabase-js. Real payment processing
+is OUT of scope — checkout stays demo-mode exactly as Round 1 built it, do not touch its
+"DEMO" badge or disclaimer copy.
+
+### `src/lib/auth.tsx`
+
+```ts
+export type Profile = { id: string; handle: string; name: string; avatarEmoji: string | null; bio: string | null; city: string | null; rating: number | null; sales: number | null }
+export type AuthContextValue = {
+  session: Session | null   // from @supabase/supabase-js
+  profile: Profile | null   // own profiles row; null when logged out or pre-ensure
+  isAuthed: boolean          // session !== null
+  loading: boolean           // true until initial getSession + profile fetch settle
+  signUp(email: string, password: string, handle: string, name: string): Promise<{ error: string | null }>
+  signIn(email: string, password: string): Promise<{ error: string | null }>
+  signOut(): Promise<void>
+}
+export function AuthProvider({ children }): JSX.Element
+export function useAuth(): AuthContextValue
+```
+
+`signUp` passes `{ data: { handle, name } }` as Supabase user metadata. `onAuthStateChange(SIGNED_IN)`
+runs `ensureProfile()`: select own `profiles` row; if absent, insert
+`{ id: uid, handle: meta.handle ?? sanitized-email-local-part, name: meta.name ?? local-part }`;
+on unique-violation retry once with 2 random digits appended to handle. `signIn`/`signUp` return
+human-readable error strings (pass through Supabase `error.message`), never throw. Handle field
+at signup: explicit input, regex `^[a-z0-9._]{3,20}$`, prefilled from the email local-part
+(lowercased, invalid chars stripped) on blur.
+
+### `src/lib/appState.tsx` v2
+
+`useAppState()` returns:
+
+Unchanged from Round 1: `likedIds: string[]`; `bag: BagItem[]`; `follows: string[]` (followee
+handles); `orders: Order[]`; `offers: Offer[]`; `bagCount`; `toggleLike(id)`; `isLiked(id)`;
+`likeCountFor(listing)`; `addToBag(id)`; `removeFromBag(id)`; `follow(handle)`; `unfollow(handle)`;
+`isFollowing(handle)`; `sendMessage(handle, text)`.
+
+`Order` type: keeps `Order.id` as the display `'SP-xxxxxx'` code; adds `Order.uuid: string` for
+the internal primary key.
+
+NEW/CHANGED:
+
+- `isAuthed: boolean`, `ready: boolean` (false only while the initial hydrate fetch is in flight)
+- `makeOffer(listing: Listing, amountInr: number): void` — CHANGED signature (was `listingId`).
+  Inserts an offer row + calls
+  `sendMessage(sellerFor(listing).handle, 'Offered ₹' + amountInr.toLocaleString('en-IN') + ' for ' + listing.brand)`
+- `placeOrder(items: OrderItem[], snapshots: Record<string, { title: string; img: string; size: string }>): Order | null`
+  — CHANGED signature (snapshots added), returns `null` when logged out. Writes an `orders` row
+  + `order_items` snapshot rows.
+- `threads: ThreadView[]` — CHANGED shape (was `Record<handle, message[]>`).
+  `ThreadView = { id: string; handle: string; peerIsReal: boolean; messages: { id: string; from: 'me' | 'them'; text: string; at: number }[] }`
+- `threadFor(handle: string): ThreadView | null` — matches counterparty handle in either
+  direction (threads I own with `peer_handle=handle`, OR threads owned by `handle` where I'm
+  `peer_id`) to avoid mirror duplicates.
+
+Behavior: hydrate on `SIGNED_IN` via parallel selects across
+likes/bag_items/follows/orders+order_items/threads+messages/offers; reset to empty arrays on
+`SIGNED_OUT`. Every mutation checks session first (see gating rule below). `sendMessage`: find
+thread via `threadFor`; else create one (client uuid; resolve `peer_id` by `profiles` handle
+lookup, fictional handle -> `peer_id` null); canned auto-reply (same 3-message cycle as Round 1:
+"Hi! Yes, it's still available 😊" / "Ships in 2–3 days anywhere in India." /
+"Sounds good — feel free to make an offer!") fires via `setTimeout` ONLY when `peer_id` is null,
+inserted with `sender_id: null`.
+
+**Identity gating** lives in appState mutations: if logged out, a mutation makes NO state change
+and navigates to `/login?next=<current hash path>`. Pages don't re-implement gating except
+Bag/Profile/Sell which render logged-out variants.
+
+### `src/lib/useListings.ts` + `src/data/*.ts`
+
+`Listing` type (in `mock.ts`) gains optional: `sellerId?: string; sellerHandle?: string;
+sellerName?: string; sellerBio?: string; sellerRating?: number | null; sellerSales?: number | null`.
+
+`useListings`/`useListing` selects add `seller_id`, `seller:profiles(handle,name,bio,rating,sales)`
+embed, mapped into those fields (absent embed -> fields undefined). Existing brand<-title mapping
+and picsum fallback unchanged.
+
+NEW hooks (same file):
+
+- `useMyListings(status: 'live' | 'sold'): { listings: Listing[]; loading: boolean }` — by
+  `seller_id = auth.uid()`
+- `useProfileByHandle(handle: string): { profile: Profile | null; loading: boolean }`
+- `useListingsBySeller(sellerId: string): { listings: Listing[]; loading: boolean }` — status live
+
+`sellers.ts` adds: `sellerFor(listing: Listing): Seller` — if `listing.sellerHandle` present,
+build `{ handle, name: sellerName ?? handle, bio: sellerBio ?? '', avatar: picsum seed
+'spotted-seller-'+handle, rating: sellerRating ?? 0, reviewCount: 0, sold: sellerSales ?? 0,
+followers: 0, following: 0, reviews: [] }`; else fall through to existing `sellerForListing(listing.id)`.
+`sellerForListing` stays exported for id-only contexts (e.g. offer-title lookups where only an id
+is known).
+
+### `localStorage` keys (final registry)
+
+`spotted_onboarded` (unchanged), `spotted_prefs_v1 = { sizes: string[]; brands: string[] }` (raw
+chip labels, written by onboarding), `spotted_state_v1` orphaned (Round 1's key — never read or
+written again), `supabase-js` session key (library-managed, don't touch).
+
+### New Round 2 routes
+
+| Route | File | Notes |
+|---|---|---|
+| `/login` | src/pages/Login.tsx | no BottomNav is NOT required — nav stays visible |
+| `/signup` | src/pages/Signup.tsx | |
+| `/sell/new` | src/pages/SellNew.tsx | in `hideNav` list alongside `/sell` and `/onboarding` |
+
+`src/styles/motion.css` is imported from `src/main.tsx` (empty stub from scaffold3, owned by the
+motion agent).
+
+### File ownership — Round 2 parallel agents
+
+| Agent | Owns |
+|---|---|
+| auth-ui | src/pages/Login.tsx, src/pages/Signup.tsx, src/pages/auth.css |
+| home | src/pages/Home.tsx, src/pages/home.css |
+| onboarding | src/pages/onboarding/Sizes.tsx, src/pages/onboarding/Brands.tsx, src/pages/onboarding/*.css |
+| sell | src/pages/Sell.tsx, src/pages/sell.css, src/pages/SellNew.tsx, src/pages/sellnew.css |
+| profile | src/pages/Profile.tsx, src/pages/profile.css |
+| shopper | src/pages/Product.tsx, src/pages/product.css, src/pages/Bag.tsx, src/pages/bag.css |
+| social | src/pages/Shop.tsx, src/pages/shop.css, src/pages/Inbox.tsx, src/pages/inbox.css, src/pages/Thread.tsx, src/pages/thread.css |
+| motion | src/styles/motion.css, src/components/ProductCard.tsx, src/components/ProductCard.css |
+
+**Unowned this round** (do not touch): `src/pages/Likes.tsx`, `src/pages/Search.tsx`,
+`src/pages/Discover.tsx`, `src/components/SearchBar.tsx`, `src/components/FilterBar.*`,
+`src/components/Chip.*`, `src/components/BottomNav.*`, `src/components/BottomSheet.*`,
+`src/lib/filters.ts`, `src/lib/supabase.ts`.
+
+### `supabase/round2.sql` — table list
+
+All tables in `public` schema, RLS enabled on every one, every `create policy` preceded by
+`drop policy if exists` (idempotent):
+
+- `likes` — `user_id uuid` (FK profiles, cascade), `listing_id text`, `created_at`; PK
+  `(user_id, listing_id)`. Own-row select/insert/delete.
+- `bag_items` — same shape as `likes` with `added_at`. Own-row select/insert/delete.
+- `follows` — `user_id uuid` (FK profiles, cascade), `followee_handle text`, `created_at`; PK
+  `(user_id, followee_handle)`. Public select (follower counts); own insert/delete.
+- `orders` — `id uuid` PK, `buyer_id uuid` (FK profiles, cascade), `code text`,
+  `total_inr integer`, `placed_at`. Own select/insert.
+- `order_items` — `order_id uuid` (FK orders, cascade), `listing_id text`, `price_inr integer`,
+  `title text`, `img text`, `size text default ''`; PK `(order_id, listing_id)`. Select/insert
+  where the parent order belongs to the caller.
+- `threads` — `id uuid` PK, `owner_id uuid` (FK profiles, cascade), `peer_id uuid null` (FK
+  profiles), `peer_handle text`, `created_at`; unique `(owner_id, peer_handle)`. Select/update
+  where `auth.uid() in (owner_id, peer_id)`; insert where `owner_id = auth.uid()`.
+- `messages` — `id uuid` PK, `thread_id uuid` (FK threads, cascade), `sender_id uuid null` (FK
+  profiles, null = demo counterparty), `body text`, `created_at`. Select where participant of
+  thread; insert where participant AND (`sender_id = auth.uid()` OR (`sender_id is null` AND
+  thread's `owner_id = auth.uid()`)).
+- `offers` — `id uuid` PK, `user_id uuid` (FK profiles, cascade), `listing_id text`,
+  `amount_inr integer`, `created_at`. Own select/insert.
+- `profiles` (existing table, policies re-asserted) — public select; insert where
+  `id = auth.uid()`; update where `id = auth.uid()`.
+- `listings` (existing table, policies added) — public select where `status = 'live'`; select
+  own regardless of status (`seller_id = auth.uid()`); insert/update/delete own.
+- storage: `listing-images` public bucket; authenticated insert where the object name starts
+  with `auth.uid()::text || '/'`; public select on that bucket.
+
+## Round 3 — offers (backfill)
+
+Offers accept/decline shipped without ever getting a CONTRACT.md entry — this is a brief
+backfill, not a full spec. `supabase/round3-offers.sql` extends `offers` with `seller_id uuid
+null` (FK profiles), `seller_handle text not null default ''`, and `status text not null
+default 'pending'` (check constraint `pending | accepted | declined`), plus additive
+`offers_select_seller` / `offers_update_seller` RLS policies so a seller can see and update
+offers made on their own listings (buyer-side `offers_select_own` / `offers_insert_own` from
+Round 2 are untouched). `round3b-offers-grants-fix.sql` adds the per-column `grant`s the new
+columns needed (this schema grants per-column, not table-wide, and `alter table` doesn't
+auto-extend existing grants).
+
+`src/components/OfferCard.tsx` renders a single offer (amount, listing snapshot, Accept/Decline
+buttons when `direction === 'received' && status === 'pending'`, a status pill otherwise).
+`appState.tsx`'s `respondToOffer(offer, action)` updates local + DB status and sends a canned
+confirmation/decline message via `sendMessage`. `Inbox.tsx` adds filter chips (All / Messages /
+Selling / Buying) that include offer threads alongside message threads.
+
+## Round 4 — discounted checkout for accepted offers
+
+Lets a buyer check out an accepted offer at the negotiated price and marks the listing sold
+everywhere, still entirely demo-mode (no real payment).
+
+`supabase/round4-offer-checkout.sql`: an additive `listings_select_sold` policy (alongside the
+existing `listings_select_live` / `listings_select_own`) so a buyer can still see a listing they
+bought after it flips to `sold`; and `mark_listings_sold(p_listing_ids text[])`, a
+`security definer` RPC. It has to be security-definer because buyers cannot `UPDATE` listings
+directly — the existing `listings_update_own` RLS policy only lets the seller update their own
+rows — so marking a just-purchased listing sold needs a narrowly-scoped function that runs with
+elevated privilege but first verifies (inside the function body) that the caller actually has a
+paid order containing that exact listing id before touching anything; this is not a
+general-purpose privilege escalation.
+
+`Listing.status?: 'live' | 'sold'` (in `src/data/mock.ts`) is optional and mock listings never
+set it — **undefined means live**. Every consumer must test `=== 'sold'` to detect sold; never
+`!== 'sold'` to mean live, and never `=== 'live'` as the live check, since that would
+misclassify every mock listing as sold. `useListings.ts` maps `status: row.status === 'sold' ?
+'sold' : 'live'` for Supabase-backed listings.
+
+`appState.tsx`'s `placeOrder` now also (fire-and-forget, after the order/order_items insert
+succeeds): deletes the purchased rows from `bag_items` (fixing a real bug — the bag's DB rows
+were never cleared, only local state, so bought items silently reappeared in the bag after
+re-login) and calls the `mark_listings_sold` RPC. Local optimistic state removes only the
+purchased `listingId`s from `bag`, not the whole array, so unrelated bag contents survive a
+future single-item purchase path. New derived helper `hasPurchased(listingId): boolean`.
+
+### File ownership — Round 4
+
+| Agent | Owns |
+|---|---|
+| scaffold (this round) | supabase/round4-offer-checkout.sql, src/lib/appState.tsx, src/lib/useListings.ts, src/data/mock.ts (Listing type only), CONTRACT.md |
+| Agent B | src/components/OfferCard.tsx, src/components/OfferCard.css, src/components/OfferCheckout.tsx (new), src/components/OfferCheckout.css (new), src/pages/Product.tsx, src/pages/product.css |

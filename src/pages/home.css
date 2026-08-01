@@ -12,22 +12,48 @@
 
 .home-promo {
   width: 100%;
-  background: var(--promo-olive);
-  padding: 14px 16px;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 16px;
   margin-bottom: 20px;
+  background-image: linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.7)),
+    url('https://picsum.photos/seed/spotted-texture/900/560');
+  background-size: cover;
+  background-position: center;
+}
+
+.home-promo-polaroid {
+  width: 78%;
+  max-width: 340px;
+  background: #fff;
+  padding: 10px;
+  border-radius: 2px;
+  transform: rotate(-3deg);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.home-promo-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 1px;
 }
 
 .home-promo-title {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
-  color: var(--text);
+  color: #1a1a1a;
+  text-align: center;
+  margin-top: 10px;
 }
 
 .home-promo-sub {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 400;
-  color: var(--text-dim);
+  color: #6b6b6b;
+  text-align: center;
   margin-top: 2px;
 }
 
@@ -49,9 +75,57 @@
   margin-top: 4px;
 }
 
+.home-picks {
+  margin-bottom: 20px;
+}
+
+.home-picks-header {
+  padding: 0 16px;
+  margin-bottom: 12px;
+}
+
+.home-picks-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.home-picks-sub {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+.home-picks-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 16px;
+  scroll-snap-type: x proximity;
+}
+
+.home-picks-item {
+  flex: 0 0 46vw;
+  max-width: 46vw;
+  scroll-snap-align: start;
+}
+
 .home-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
   padding: 0 16px;
+}
+
+.home-skeleton {
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
+  background: var(--surface);
+  animation: home-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes home-skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
 }

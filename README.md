@@ -30,5 +30,15 @@ npm run build    # production build (base './', GitHub Pages ready)
 | `/onboarding/brands` | Brand picker → feed (light theme) |
 
 First visit redirects to onboarding; `localStorage.spotted_onboarded` gates it.
-Listings are mock data (`src/data/mock.ts`) with picsum placeholder photos — swap for
-Supabase-backed data when the backend goes live.
+
+## Backend
+
+The Home feed reads live listings from Supabase (staging project ref
+`masdygvcssrtwseopfmj`) via `src/lib/useListings.ts`. If the query errors or returns
+zero rows, it falls back to the mock listings in `src/data/mock.ts` so the grid is
+never blank.
+
+The client (`src/lib/supabase.ts`) reads `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_ANON_KEY` from the environment, falling back to the staging project's
+public URL and anon key if unset. To point at a different project, set both in a
+local `.env` file — Vite picks up `VITE_`-prefixed vars automatically.

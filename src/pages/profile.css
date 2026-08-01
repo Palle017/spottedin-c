@@ -29,6 +29,40 @@
   padding: 4px;
 }
 
+.profile-guest {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 80px 24px 24px;
+  min-height: 50vh;
+}
+
+.profile-guest-title {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.profile-guest-copy {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.profile-guest-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 280px;
+  margin-top: 20px;
+}
+
+.profile-guest-btn {
+  width: 100%;
+}
+
 .profile-tabs {
   display: flex;
   padding: 0 16px;
@@ -199,6 +233,130 @@
   align-items: center;
   justify-content: center;
   color: var(--text);
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.profile-sold-item {
+  position: relative;
+}
+
+.profile-sold-item .product-card-image-wrap::after {
+  content: 'SOLD';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+
+.profile-orders {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-order-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.profile-order-row:last-child {
+  border-bottom: none;
+}
+
+.profile-order-thumbs {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.profile-order-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--surface);
+}
+
+.profile-order-details {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.profile-order-date {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.profile-order-count {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.profile-order-total {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.profile-empty-simple {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 32px 20px 8px;
+}
+
+.profile-empty-simple-title {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.profile-empty-simple-copy {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.profile-sort-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-sort-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 14px 4px;
+  font-size: 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.profile-sort-option:last-child {
+  border-bottom: none;
+}
+
+.profile-sort-check {
+  font-weight: 700;
 }
 
 .profile-empty {

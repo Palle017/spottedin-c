@@ -34,11 +34,53 @@ const SECTIONS: Record<Tab, SizeSection[]> = {
 }
 
 const ONBOARDED_KEY = 'spotted_onboarded'
+const PREFS_KEY = 'spotted_prefs_v1'
+
+type Prefs = { sizes: string[]; brands: string[] }
+
+function readPrefs(): Prefs {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY)
+    if (!raw) return { sizes: [], brands: [] }
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object') return { sizes: [], brands: [] }
+    return {
+      sizes: Array.isArray(parsed.sizes) ? parsed.sizes : [],
+      brands: Array.isArray(parsed.brands) ? parsed.brands : [],
+    }
+  } catch {
+    return { sizes: [], brands: [] }
+  }
+}
+
+function writePrefs(patch: Partial<Prefs>) {
+  const existing = readPrefs()
+  localStorage.setItem(PREFS_KEY, JSON.stringify({ ...existing, ...patch }))
+}
+
+// Chip selection keys are `${tab}:${sectionTitle}:${size}`; the raw size label
+// (what's persisted) is everything after the second colon.
+const keyToSizeLabel = (key: string) => key.split(':').slice(2).join(':')
+
+function initialSelectedSizes(): Set<string> {
+  const prefs = readPrefs()
+  if (prefs.sizes.length === 0) return new Set()
+  const sizeLabels = new Set(prefs.sizes)
+  const next = new Set<string>()
+  ;(Object.keys(SECTIONS) as Tab[]).forEach((t) => {
+    SECTIONS[t].forEach((section) => {
+      section.sizes.forEach((size) => {
+        if (sizeLabels.has(size)) next.add(`${t}:${section.title}:${size}`)
+      })
+    })
+  })
+  return next
+}
 
 export default function Sizes() {
   const navigate = useNavigate()
   const [tab, setTab] = useState<Tab>('mens')
-  const [selected, setSelected] = useState<Set<string>>(new Set<string>())
+  const [selected, setSelected] = useState<Set<string>>(initialSelectedSizes)
 
   const toggle = (key: string) => {
     setSelected((prev) => {
@@ -50,12 +92,14 @@ export default function Sizes() {
   }
 
   const skip = () => {
+    writePrefs({ sizes: Array.from(new Set(Array.from(selected, keyToSizeLabel))) })
     localStorage.setItem(ONBOARDED_KEY, 'true')
     navigate('/')
   }
 
   const next = () => {
     if (selected.size < 1) return
+    writePrefs({ sizes: Array.from(new Set(Array.from(selected, keyToSizeLabel))) })
     navigate('/onboarding/brands')
   }
 
