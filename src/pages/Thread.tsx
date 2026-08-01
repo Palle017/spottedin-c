@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, Send } from 'lucide-react'
 import { useAppState } from '../lib/appState'
 import { useListing, useProfileByHandle } from '../lib/useListings'
+import { listingPath } from '../lib/listingUrls'
 import { sellers } from '../data/sellers'
 import OfferCard from '../components/OfferCard'
 import './thread.css'
@@ -70,7 +71,7 @@ export default function Thread() {
       </header>
 
       {listingId && listing && (
-        <Link to={`/p/${listing.id}`} className="thread-listing-card">
+        <Link to={listingPath(listing.id, listing.brand)} className="thread-listing-card">
           <img className="thread-listing-thumb" src={listing.img} alt={listing.brand} />
           <div className="thread-listing-info">
             <span className="thread-listing-brand">{listing.brand}</span>

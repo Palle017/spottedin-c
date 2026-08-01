@@ -1,9 +1,13 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import SearchBar from '../components/SearchBar'
 import ProductCard from '../components/ProductCard'
 import type { Listing } from '../data/mock'
+import { INDIAN_CATEGORIES, normalizeCategory } from '../data/taxonomy'
 import { useListings } from '../lib/useListings'
 import { useAuth } from '../lib/auth'
+import { setPageMeta } from '../lib/seo'
+import { trackEvent } from '../lib/analytics'
 import './home.css'
 
 const PREFS_KEY = 'spotted_prefs_v1'
@@ -47,17 +51,88 @@ function computePicks(listings: Listing[], prefs: Prefs): Listing[] {
 export default function Home() {
   const { listings, loading } = useListings()
   const { isAuthed, profile } = useAuth()
+  const showShopLink = true
 
   const prefs = useMemo(() => readPrefs(), [])
   const picks = useMemo(() => computePicks(listings, prefs), [listings, prefs])
+  const categoryCounts = useMemo(
+    () =>
+      listings.reduce<Record<string, number>>((counts, listing) => {
+        const slug = normalizeCategory(listing.category ?? '')
+        if (slug) counts[slug] = (counts[slug] ?? 0) + 1
+        return counts
+      }, {}),
+    [listings],
+  )
 
   const greetingTitle = isAuthed && profile ? `Hey ${profile.name.split(' ')[0]}!` : 'Fresh finds, zero fees'
+
+  useEffect(() => {
+    setPageMeta({
+      title: 'Buy & Sell Pre-Owned Indian Clothing | SPOTTED',
+      description:
+        'Shop and resell sarees, lehengas, kurtas, sherwanis and Indian wedding wear across the United States and India.',
+      canonicalPath: '/',
+    })
+  }, [])
 
   return (
     <div className="home">
       <div className="home-search">
         <SearchBar />
       </div>
+
+      <section className="home-hero">
+        <p className="home-eyebrow">New season</p>
+        <h1 className="home-hero-title">Buy and sell pre-owned Indian clothing</h1>
+        <p className="home-hero-copy">
+          Find occasion wear worth repeating, or turn outfits in your closet into cash. Browse by style, size,
+          condition and shipping location.
+        </p>
+        <div className="home-hero-ctas">
+          <Link
+            to="/search"
+            className="btn btn-primary home-hero-btn"
+            onClick={() => trackEvent('home_cta_click', { cta: 'shop_pre_owned' })}
+          >
+            Shop pre-owned styles
+          </Link>
+          {showShopLink ? (
+            <Link
+              to="/sell"
+              className="btn btn-outline home-hero-btn"
+              onClick={() => trackEvent('home_cta_click', { cta: 'sell_outfit' })}
+            >
+              Sell an outfit
+            </Link>
+          ) : null}
+        </div>
+      </section>
+
+      <section className="home-categories" aria-labelledby="home-categories-title">
+        <div className="home-categories-heading">
+          <p className="home-eyebrow">Shop the wardrobe</p>
+          <h2 id="home-categories-title">Browse Indian fashion by category</h2>
+        </div>
+        <nav className="home-category-grid" aria-label="Indian clothing categories">
+          {INDIAN_CATEGORIES.map((category) => {
+            const count = categoryCounts[category.slug] ?? 0
+            return (
+              <Link
+                key={category.slug}
+                to={`/category/${category.slug}`}
+                className="home-category-link"
+                onClick={() => trackEvent('home_category_click', { category: category.slug })}
+              >
+                <span className="home-category-label">{category.label}</span>
+                <span className="home-category-count">
+                  {loading ? 'Loading listings' : `${count} ${count === 1 ? 'listing' : 'listings'}`}
+                </span>
+              </Link>
+            )
+          })}
+        </nav>
+      </section>
 
       <div className="home-promo">
         <div className="home-promo-polaroid">

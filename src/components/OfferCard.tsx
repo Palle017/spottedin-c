@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAppState, type Offer } from '../lib/appState'
 import { useListing } from '../lib/useListings'
+import { listingPath } from '../lib/listingUrls'
 import OfferCheckout from './OfferCheckout'
 import './OfferCard.css'
 
@@ -22,7 +23,7 @@ export default function OfferCard({ offer }: { offer: Offer }) {
   return (
     <div className="offer-card">
       {listing && (
-        <Link to={`/p/${listing.id}`} className="offer-card-listing">
+        <Link to={listingPath(listing.id, listing.brand)} className="offer-card-listing">
           <img className="offer-card-thumb" src={listing.img} alt={listing.brand} />
           <div className="offer-card-listing-info">
             <span className="offer-card-brand">{listing.brand}</span>

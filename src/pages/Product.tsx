@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ChevronRight, Heart, ShieldCheck, Star } from 'lucide-react'
 import { useListing, useListings } from '../lib/useListings'
 import { useAppState } from '../lib/appState'
@@ -7,6 +7,9 @@ import { conditionForListing, describeListing, sellerFor } from '../data/sellers
 import ProductCard from '../components/ProductCard'
 import BottomSheet from '../components/BottomSheet'
 import Chip from '../components/Chip'
+import { INDIAN_CATEGORIES, normalizeCategory } from '../data/taxonomy'
+import { listingPath } from '../lib/listingUrls'
+import { setPageMeta } from '../lib/seo'
 import './product.css'
 
 function formatInr(value: number) {
@@ -32,6 +35,7 @@ function StarRow({ rating }: { rating: number }) {
 export default function Product() {
   const { id = '' } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const { listing, loading } = useListing(id)
   const { toggleLike, isLiked, likeCountFor, addToBag, makeOffer } = useAppState()
   const { listings: allListings } = useListings()
@@ -41,6 +45,39 @@ export default function Product() {
   const [offerAmount, setOfferAmount] = useState(0)
   const [toastVisible, setToastVisible] = useState(false)
   const toastTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    if (loading) return
+
+    if (!listing) {
+      setPageMeta({
+        title: 'Listing Unavailable | SPOTTED',
+        description: 'This listing is no longer available. Browse current pre-owned Indian clothing on SPOTTED.',
+        canonicalPath: `/listing/${encodeURIComponent(id)}`,
+        noIndex: true,
+      })
+      return
+    }
+
+    const canonicalPath = listingPath(listing.id, listing.brand)
+    const listingTitle = `${listing.brand} - Size ${listing.size}`
+    const description =
+      listing.status === 'sold'
+        ? `${listingTitle} has sold on SPOTTED. Browse similar pre-owned Indian clothing.`
+        : `Shop ${listingTitle} for ${formatInr(listing.price)} on SPOTTED, a marketplace for pre-owned Indian clothing.`
+
+    setPageMeta({
+      title: `${listingTitle} | SPOTTED`,
+      description,
+      canonicalPath,
+      ogImage: listing.img,
+      ogType: 'product',
+    })
+
+    if (location.pathname !== canonicalPath) {
+      navigate(canonicalPath, { replace: true })
+    }
+  }, [id, listing, loading, location.pathname, navigate])
 
   useEffect(() => {
     return () => {
@@ -54,12 +91,14 @@ export default function Product() {
 
   if (!listing) {
     return (
-      <div className="product-notfound">
-        <p className="product-notfound-text">This item is gone</p>
+      <main className="product-notfound">
+        <p className="product-notfound-kicker">Listing unavailable</p>
+        <h1>This item cannot be found</h1>
+        <p className="product-notfound-text">It may have been removed, or the address may be incorrect.</p>
         <Link to="/" className="btn btn-primary">
-          Back to feed
+          Browse current listings
         </Link>
-      </div>
+      </main>
     )
   }
 
@@ -69,6 +108,8 @@ export default function Product() {
   const condition = conditionForListing(listing.id)
   const { text: descText, hashtags } = describeListing(listing)
   const title = `${listing.brand} — size ${listing.size}`
+  const categorySlug = normalizeCategory(listing.category ?? '')
+  const category = INDIAN_CATEGORIES.find((item) => item.slug === categorySlug)
 
   const offerPreset10 = Math.round(listing.price * 0.9)
   const offerPreset20 = Math.round(listing.price * 0.8)
@@ -109,11 +150,15 @@ export default function Product() {
 
   return (
     <div className="product-page">
-      <nav className="product-breadcrumb">
-        <Link to="/">Spotted</Link>
-        <span> / </span>
-        <Link to={`/search?q=${encodeURIComponent(listing.brand)}`}>{listing.brand}</Link>
-        <span> / </span>
+      <nav className="product-breadcrumb" aria-label="Breadcrumb">
+        <Link to="/">Home</Link>
+        <ChevronRight size={14} aria-hidden="true" />
+        {category ? (
+          <Link to={`/category/${category.slug}`}>{category.label}</Link>
+        ) : (
+          <Link to="/search">All listings</Link>
+        )}
+        <ChevronRight size={14} aria-hidden="true" />
         <span className="product-breadcrumb-current">{title}</span>
       </nav>
 
@@ -138,7 +183,10 @@ export default function Product() {
 
       {listing.status === 'sold' ? (
         <div className="product-sold-row">
-          <span className="product-sold-indicator">This item has sold</span>
+          <span className="product-sold-indicator">This item has sold and cannot be purchased.</span>
+          <Link to={category ? `/category/${category.slug}` : '/search'} className="product-sold-more">
+            Browse similar listings
+          </Link>
         </div>
       ) : (
         <div className="product-ctas">

@@ -1,9 +1,11 @@
 import type { Listing } from '../data/mock'
 import { conditionForListing } from '../data/sellers'
+import { normalizeCategory } from '../data/taxonomy'
 
 export type Filters = {
   brands: string[]
   sizes: string[]
+  categories: string[]
   price: 'any' | 'u500' | '500to1500' | '1500to3000' | 'over3000'
   conditions: string[]
   onSale: boolean
@@ -14,6 +16,7 @@ export type Sort = 'newest' | 'priceAsc' | 'priceDesc' | 'mostLiked'
 export const emptyFilters: Filters = {
   brands: [],
   sizes: [],
+  categories: [],
   price: 'any',
   conditions: [],
   onSale: false,
@@ -38,6 +41,10 @@ export function applyFilters(listings: Listing[], filters: Filters, sort: Sort):
   const filtered = listings.filter((listing) => {
     if (filters.brands.length > 0 && !filters.brands.includes(listing.brand)) return false
     if (filters.sizes.length > 0 && !filters.sizes.includes(listing.size)) return false
+    if (filters.categories.length > 0) {
+      const normalized = normalizeCategory(listing.category ?? '')
+      if (!filters.categories.includes(normalized)) return false
+    }
     if (!inPriceBand(listing.price, filters.price)) return false
     if (filters.conditions.length > 0 && !filters.conditions.includes(conditionForListing(listing.id))) return false
     if (filters.onSale && !listing.originalPrice) return false

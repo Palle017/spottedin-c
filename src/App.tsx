@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { HashRouter, Routes, Route, useLocation } from 'react-router-dom'
 import BottomNav from './components/BottomNav'
 import { supabase } from './lib/supabase'
 import { AuthProvider } from './lib/auth'
@@ -20,15 +20,25 @@ import Brands from './pages/onboarding/Brands'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import SellNew from './pages/SellNew'
+import Category from './pages/Category'
+import { setPageIndexing } from './lib/seo'
 
-const ONBOARDED_KEY = 'spotted_onboarded'
+function RouteIndexingPolicy() {
+  const location = useLocation()
 
-function HomeGate() {
-  const onboarded = localStorage.getItem(ONBOARDED_KEY)
-  if (!onboarded) {
-    return <Navigate to="/onboarding/sizes" replace />
-  }
-  return <Home />
+  useEffect(() => {
+    const pageOwnsIndexing =
+      location.pathname === '/' ||
+      location.pathname.startsWith('/category/') ||
+      location.pathname.startsWith('/listing/') ||
+      location.pathname.startsWith('/p/')
+
+    if (!pageOwnsIndexing) {
+      setPageIndexing(false)
+    }
+  }, [location.pathname])
+
+  return null
 }
 
 function AppShell() {
@@ -57,15 +67,19 @@ function AppShell() {
 
   return (
     <div className="app-shell">
+      <RouteIndexingPolicy />
       <Routes>
-        <Route path="/" element={<HomeGate />} />
+        <Route path="/" element={<Home />} />
         <Route path="/discover" element={<Discover />} />
         <Route path="/sell" element={<Sell />} />
         <Route path="/inbox" element={<Inbox />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/listing/:id/:slug" element={<Product />} />
+        <Route path="/listing/:id" element={<Product />} />
         <Route path="/p/:id" element={<Product />} />
         <Route path="/shop/:handle" element={<Shop />} />
         <Route path="/search" element={<Search />} />
+        <Route path="/category/:slug" element={<Category />} />
         <Route path="/likes" element={<Likes />} />
         <Route path="/bag" element={<Bag />} />
         <Route path="/inbox/t/:handle" element={<Thread />} />
