@@ -42,6 +42,11 @@ sign-up. Social sign-in uses Supabase OAuth (`supabase.auth.signInWithOAuth`) �
 provider secrets live in the app. The `next` redirect target is validated as an internal
 path (`src/lib/safeNext.ts`) and preserved across the OAuth round-trip via sessionStorage.
 
+The Supabase client sets `flowType: 'pkce'` because the app uses `HashRouter`: the default
+implicit flow returns the session in the URL fragment, which is where the router reads the
+route from, so the callback would land on an unmatched path. PKCE returns `?code=…` in the
+query string instead.
+
 Google and Facebook must be enabled in the Supabase dashboard (Authentication →
 Providers), with each provider's client ID/secret and the redirect/callback URL
 configured there. That dashboard step is external to this repo and is **not** performed by

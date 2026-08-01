@@ -63,6 +63,9 @@ export default function Login() {
       setError(signInError)
       return
     }
+    // Clears a stale target left by an abandoned/denied OAuth attempt so it can't hijack
+    // this unrelated, successful email sign-in's redirect (see OAuthReturn in App.tsx).
+    sessionStorage.removeItem('spotted_oauth_next')
     navigate(next)
   }
 

@@ -55,6 +55,9 @@ export default function Signup() {
   useEffect(() => {
     if (phase !== 'checking') return
     if (session) {
+      // Clears a stale target left by an abandoned/denied OAuth attempt so it can't
+      // hijack this unrelated, successful signup's redirect (see OAuthReturn in App.tsx).
+      sessionStorage.removeItem('spotted_oauth_next')
       navigate(next)
       return
     }
@@ -68,10 +71,12 @@ export default function Signup() {
   if (phase === 'confirm') {
     return (
       <div className="auth-page">
-        <h1 className="auth-title">Create your account</h1>
-        <div className="auth-confirm">
-          <p>Check your email to confirm, then log in</p>
-          <Link to="/login">Back to login</Link>
+        <div className="auth-card">
+          <h1 className="auth-title">Create your account</h1>
+          <div className="auth-confirm">
+            <p>Check your email to confirm, then log in</p>
+            <Link to="/login">Back to login</Link>
+          </div>
         </div>
       </div>
     )
@@ -79,75 +84,86 @@ export default function Signup() {
 
   return (
     <div className="auth-page">
-      <h1 className="auth-title">Create your account</h1>
+      <div className="auth-card">
+        <h1 className="auth-title">Create your account</h1>
 
-      <form className="auth-form" onSubmit={handleSubmit}>
-        <div className="auth-field">
-          <label htmlFor="signup-email">Email</label>
-          <input
-            id="signup-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            onBlur={handleEmailBlur}
-            autoComplete="email"
-            required
-          />
-        </div>
+        <form className="auth-form" onSubmit={handleSubmit}>
+          <div className="auth-field">
+            <label htmlFor="signup-email">Email</label>
+            <input
+              id="signup-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onBlur={handleEmailBlur}
+              autoComplete="email"
+              required
+            />
+          </div>
 
-        <div className="auth-field">
-          <label htmlFor="signup-password">Password</label>
-          <input
-            id="signup-password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="new-password"
-            minLength={8}
-            required
-          />
-          <p className="auth-hint">At least 8 characters</p>
-        </div>
+          <div className="auth-field">
+            <label htmlFor="signup-password">Password</label>
+            <input
+              id="signup-password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+              minLength={8}
+              required
+            />
+            <p className="auth-hint">At least 8 characters</p>
+          </div>
 
-        <div className="auth-field">
-          <label htmlFor="signup-handle">Handle</label>
-          <input
-            id="signup-handle"
-            type="text"
-            value={handle}
-            onChange={(e) => {
-              setHandleEdited(true)
-              setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9._]/g, ''))
-            }}
-            pattern="^[a-z0-9._]{3,20}$"
-            minLength={3}
-            maxLength={20}
-            required
-          />
-        </div>
+          <div className="auth-field">
+            <label htmlFor="signup-handle">Handle</label>
+            <input
+              id="signup-handle"
+              type="text"
+              value={handle}
+              onChange={(e) => {
+                setHandleEdited(true)
+                setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9._]/g, ''))
+              }}
+              pattern="^[a-z0-9._]{3,20}$"
+              minLength={3}
+              maxLength={20}
+              required
+            />
+          </div>
 
-        <div className="auth-field">
-          <label htmlFor="signup-name">Name</label>
-          <input
-            id="signup-name"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            autoComplete="name"
-            required
-          />
-        </div>
+          <div className="auth-field">
+            <label htmlFor="signup-name">Name</label>
+            <input
+              id="signup-name"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoComplete="name"
+              required
+            />
+          </div>
 
-        {error && <p className="auth-error">{error}</p>}
+          {error && (
+            <p className="auth-error" role="alert">
+              {error}
+            </p>
+          )}
 
-        <button type="submit" className="btn btn-primary auth-submit" disabled={loading}>
-          {loading ? 'Signing up…' : 'Sign up'}
-        </button>
-      </form>
+          <button
+            type="submit"
+            className="btn btn-primary auth-submit"
+            disabled={loading}
+            aria-busy={loading}
+          >
+            {loading ? 'Signing up…' : 'Sign up'}
+          </button>
+        </form>
 
-      <p className="auth-footer">
-        Already have an account? <Link to={`/login?next=${encodeURIComponent(next)}`}>Log in</Link>
-      </p>
+        <p className="auth-footer">
+          Already have an account? <Link to={`/login?next=${encodeURIComponent(next)}`}>Log in</Link>
+        </p>
+      </div>
     </div>
   )
 }

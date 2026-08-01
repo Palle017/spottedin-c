@@ -609,7 +609,15 @@ screen's behavior.
   and a `role="alert"` error region. `src/lib/safeNext.ts` validates the `next` redirect as
   an internal path; Login stashes it in `sessionStorage` before the OAuth round-trip and
   `OAuthReturn` (in `App.tsx`) consumes it once the session settles. No provider secrets in
-  the client.
+  the client. A stale `spotted_oauth_next` left by an abandoned/denied OAuth attempt is
+  cleared on the next successful non-OAuth sign-in (`Login.tsx`, `Signup.tsx`) so it can't
+  hijack that unrelated login's redirect.
+- **`flowType: 'pkce'`** is set explicitly in `src/lib/supabase.ts`. The auth-js default is
+  `implicit`, which returns the session in the URL fragment (`#access_token=…`) — the same
+  place `HashRouter` reads the route from, so the OAuth callback lands on an unmatched path.
+  PKCE returns `?code=…` in the query string, which the router ignores.
+- **Catch-all route:** `<Route path="*">` redirects to `/`. Without it an unmatched hash
+  renders an empty shell instead of a page.
 - **Unexecuted external gate:** Google and Facebook must be enabled in the Supabase
   dashboard (Authentication → Providers) with each provider's client credentials and the
   redirect/callback URL (`window.location.origin + pathname`). This is out of repo scope and
@@ -620,4 +628,4 @@ screen's behavior.
 
 | Agent | Owns |
 |---|---|
-| landing-auth | src/pages/Landing.tsx (new), src/pages/landing.css (new), src/lib/safeNext.ts (new), src/App.tsx, src/components/BottomNav.tsx, src/pages/Home.tsx, src/pages/Login.tsx, src/pages/Signup.tsx, src/pages/auth.css, src/lib/auth.tsx, src/styles/global.css, README.md, CONTRACT.md, and the `/` → `/home` link repoints listed above |
+| landing-auth | src/pages/Landing.tsx (new), src/pages/landing.css (new), src/lib/safeNext.ts (new), src/App.tsx, src/components/BottomNav.tsx, src/pages/Home.tsx, src/pages/Login.tsx, src/pages/Signup.tsx, src/pages/auth.css, src/lib/auth.tsx, src/lib/supabase.ts (`flowType` only), src/styles/global.css, README.md, CONTRACT.md, and the `/` → `/home` link repoints listed above |
