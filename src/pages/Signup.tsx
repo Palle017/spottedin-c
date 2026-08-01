@@ -138,7 +138,11 @@ export default function Signup() {
           />
         </div>
 
-        {error && <p className="auth-error">{error}</p>}
+        {error && (
+          <p className="auth-error" role="alert">
+            {error}
+          </p>
+        )}
 
         <button type="submit" className="btn btn-primary auth-submit" disabled={loading}>
           {loading ? 'Signing up…' : 'Sign up'}

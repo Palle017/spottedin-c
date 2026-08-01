@@ -35,7 +35,7 @@ export default function Landing() {
           Spotted
         </Link>
         <nav className="landing-header-nav" aria-label="Primary">
-          <Link to="/home" className="landing-nav-link">
+          <Link to="/home" className="landing-nav-link landing-nav-browse">
             Browse
           </Link>
           <Link to="/login" className="landing-nav-link">
@@ -74,11 +74,11 @@ export default function Landing() {
               </li>
               <li>
                 <Truck size={18} aria-hidden="true" />
-                Ships across India &amp; the US
+                Made for India &amp; the US
               </li>
               <li>
                 <ShieldCheck size={18} aria-hidden="true" />
-                Buyer-protected checkout
+                Clear prices and offers
               </li>
             </ul>
           </div>
@@ -120,7 +120,7 @@ export default function Landing() {
               </span>
               <h3 className="landing-step-title">Discover the find</h3>
               <p className="landing-step-copy">
-                Browse thousands of pre-loved ethnic pieces by style, size, condition and where they ship from.
+                Browse pre-loved ethnic pieces by style, size, condition and where they ship from.
               </p>
             </article>
             <article className="landing-step">
@@ -150,8 +150,8 @@ export default function Landing() {
               Join the Spotted community
             </h2>
             <p className="landing-join-copy">
-              Thousands of buyers and sellers trading the Indian wardrobe they love. Create an account to save
-              finds, follow sellers and start selling.
+              A place for buyers and sellers to bring Indian wardrobes back into rotation. Create an account to
+              save finds, follow sellers and start selling.
             </p>
             <div className="landing-join-actions">
               <Link to="/login?next=%2Fhome" className="btn btn-primary landing-cta">
