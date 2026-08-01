@@ -6,7 +6,8 @@ Current router: `HashRouter`. Public UI routes render client-side, but fragment 
 
 | Route | Surface | Public | Metadata | Canonical/indexability status | Next action |
 | --- | --- | --- | --- | --- | --- |
-| `/` | Homepage | Yes | Static fallback and runtime title, description, canonical, Open Graph, Twitter | Partial: canonical root exists; content requires JavaScript | Validate on staging and choose rewrite/prerender strategy |
+| `/` | Signed-out sign-in gate | Yes | Static fallback and runtime title, description, canonical, Open Graph, Twitter | Partial: canonical root exists, but the page is now a sign-in gate with no crawlable merchandising content | Decide whether the gate or `/about` should be the indexed root before launch |
+| `/about` | Marketing homepage (previously `/`) | Yes | Own title, description, canonical (`/about`), Open Graph, Twitter | Partial: retains category links and metadata; content requires JavaScript | Link to it from the gate, or move it back to `/` if organic search matters more than the gate |
 | `/search` | Search and category-filtered collection | Yes | Central `noindex, nofollow` | Excluded from indexing | Keep discovery through canonical category pages |
 | `/category/:slug` | Category landing and listing collection | Yes | Category-specific title, description, canonical, Open Graph, Twitter; invalid slugs noindex | Partial: stable in-app path exists behind `HashRouter` | Verify clean direct URL after staging rewrite/prerender decision |
 | `/discover` | Discovery feed | Yes | Central `noindex, nofollow` | Excluded until a canonical purpose is defined | Keep noindex |

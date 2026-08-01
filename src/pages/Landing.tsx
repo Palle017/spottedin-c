@@ -13,7 +13,7 @@ export default function Landing() {
       title: 'Spotted — Buy & Sell Pre-Owned Indian Fashion',
       description:
         'Spotted is the resale marketplace for Indian fashion. Buy and sell pre-owned sarees, lehengas, kurtas, sherwanis and wedding wear across India and the United States — with zero selling fees.',
-      canonicalPath: '/',
+      canonicalPath: '/about',
     })
     setStructuredData({
       '@context': 'https://schema.org',

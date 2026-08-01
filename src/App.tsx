@@ -5,6 +5,7 @@ import { supabase } from './lib/supabase'
 import { AuthProvider, useAuth } from './lib/auth'
 import { AppStateProvider } from './lib/appState'
 import { safeNext } from './lib/safeNext'
+import Welcome from './pages/Welcome'
 import Landing from './pages/Landing'
 import Home from './pages/Home'
 import Discover from './pages/Discover'
@@ -31,6 +32,7 @@ function RouteIndexingPolicy() {
   useEffect(() => {
     const pageOwnsIndexing =
       location.pathname === '/' ||
+      location.pathname === '/about' ||
       location.pathname === '/home' ||
       location.pathname.startsWith('/category/') ||
       location.pathname.startsWith('/listing/') ||
@@ -64,9 +66,11 @@ function OAuthReturn() {
 
 function AppShell() {
   const location = useLocation()
-  const isLanding = location.pathname === '/'
+  // The sign-in gate and the marketing page both own the full viewport and carry their
+  // own navigation, so the app chrome stays off.
+  const isFullBleed = location.pathname === '/' || location.pathname === '/about'
   const hideNav =
-    isLanding ||
+    isFullBleed ||
     location.pathname === '/login' ||
     location.pathname === '/signup' ||
     location.pathname === '/sell' ||
@@ -91,11 +95,14 @@ function AppShell() {
   }, [location.pathname])
 
   return (
-    <div className={isLanding ? 'app-shell app-shell--full' : 'app-shell'}>
+    <div className={isFullBleed ? 'app-shell app-shell--full' : 'app-shell'}>
       <RouteIndexingPolicy />
       <OAuthReturn />
       <Routes>
-        <Route path="/" element={<Landing />} />
+        <Route path="/" element={<Welcome />} />
+        {/* The marketing page kept its metadata and category links; it is the only
+            other route allowed to own indexing (see RouteIndexingPolicy). */}
+        <Route path="/about" element={<Landing />} />
         <Route path="/home" element={<Home />} />
         <Route path="/discover" element={<Discover />} />
         <Route path="/sell" element={<Sell />} />

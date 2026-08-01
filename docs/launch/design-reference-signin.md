@@ -19,12 +19,19 @@ Full-height portrait mobile onboarding/sign-in screen:
 
 Adapt the layout language for Spotted's own brand (wordmark, palette, copy).
 
-## OPEN DECISION — product owner
+## RESOLVED 2026-08-01 — product owner
 
-Auth provider conflict, unresolved:
+Auth provider conflict settled: **Google, Facebook, or email**.
 
-- Earlier requirement: **Google, Facebook, or email**
-- Reference screenshot: **Google, Apple, or email**
+Apple sign-in is not implemented. It would need a paid Apple Developer account
+and a Supabase provider entry before the button could do anything, so it was
+dropped rather than shipped dead.
 
-Do not implement Facebook or Apple sign-in until the product owner picks the
-set. Google + email are common to both and safe to build first.
+## Built
+
+`src/pages/Welcome.tsx` + `welcome.css`, routed at `/`. The marketing page that
+previously owned `/` moved to `/about` with its metadata intact.
+
+Still outstanding: the legal footer names Terms of Service and Privacy Policy as
+plain text, not links, because no `/terms` or `/privacy` route exists yet. Create
+those pages before launch and turn the text into links.
