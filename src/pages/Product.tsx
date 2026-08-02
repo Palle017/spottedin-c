@@ -61,13 +61,10 @@ export default function Product() {
 
     const canonicalPath = listingPath(listing.id, listing.brand)
     const listingTitle = `${listing.brand} - Size ${listing.size}`
-    const displayPrice = listing.priceUsd
-      ? `$${listing.priceUsd.toLocaleString('en-US')} (about ${formatInr(listing.price)})`
-      : formatInr(listing.price)
     const description =
       listing.status === 'sold'
         ? `${listingTitle} has sold on SPOTTED. Browse similar pre-owned Indian clothing.`
-        : `Shop ${listingTitle} for ${displayPrice} on SPOTTED, a marketplace for pre-owned Indian clothing.`
+        : `Shop ${listingTitle} for ${formatInr(listing.price)} on SPOTTED, a marketplace for pre-owned Indian clothing.`
 
     setPageMeta({
       title: `${listingTitle} | SPOTTED`,
@@ -75,7 +72,6 @@ export default function Product() {
       canonicalPath,
       ogImage: listing.img,
       ogType: 'product',
-      noIndex: listing.sample,
     })
 
     if (location.pathname !== canonicalPath) {
@@ -109,7 +105,7 @@ export default function Product() {
   const liked = isLiked(listing.id)
   const count = liked ? likeCountFor(listing) : listing.likes
   const seller = sellerFor(listing)
-  const condition = listing.details?.condition ?? conditionForListing(listing.id)
+  const condition = conditionForListing(listing.id)
   const { text: descText, hashtags } = describeListing(listing)
   const title = `${listing.brand} — size ${listing.size}`
   const categorySlug = normalizeCategory(listing.category ?? '')
@@ -167,7 +163,7 @@ export default function Product() {
       </nav>
 
       <div className="product-image-wrap">
-        <img src={listing.img} alt={listing.details?.imageAlt ?? listing.brand} />
+        <img src={listing.img} alt={listing.brand} />
       </div>
 
       <div className="product-like-row">
@@ -180,28 +176,12 @@ export default function Product() {
       <h1 className="product-title">{title}</h1>
 
       <div className="product-price-row">
-        <span className="product-price">
-          {listing.priceUsd ? `$${listing.priceUsd.toLocaleString('en-US')}` : formatInr(listing.price)}
-        </span>
-        {(listing.originalPriceUsd || listing.originalPrice) && (
-          <span className="product-price-original">
-            {listing.originalPriceUsd
-              ? `$${listing.originalPriceUsd.toLocaleString('en-US')}`
-              : formatInr(listing.originalPrice!)}
-          </span>
-        )}
-        {listing.sample && <span className="product-sample-badge">Sample</span>}
+        <span className="product-price">{formatInr(listing.price)}</span>
+        {listing.originalPrice && <span className="product-price-original">{formatInr(listing.originalPrice)}</span>}
         {listing.status === 'sold' && <span className="product-sold-badge">Sold</span>}
       </div>
-      {listing.priceUsd && <p className="product-price-local">Approx. {formatInr(listing.price)}</p>}
 
-      {listing.sample ? (
-        <div className="product-sample-notice" role="note">
-          <strong>Illustrative sample listing</strong>
-          <span>This fictional item is here to review the catalog experience and is not available to buy.</span>
-          <Link to="/samples">Browse all sample listings</Link>
-        </div>
-      ) : listing.status === 'sold' ? (
+      {listing.status === 'sold' ? (
         <div className="product-sold-row">
           <span className="product-sold-indicator">This item has sold and cannot be purchased.</span>
           <Link to={category ? `/category/${category.slug}` : '/search'} className="product-sold-more">
@@ -242,83 +222,6 @@ export default function Product() {
         </div>
         <p className="product-condition">Condition: {condition}</p>
       </div>
-
-      {listing.details && (
-        <section className="product-listing-details" aria-labelledby="listing-details-title">
-          <div className="product-detail-block">
-            <h2 id="listing-details-title">What is included</h2>
-            <ul className="product-included-list">
-              {listing.details.includedPieces.map((piece) => (
-                <li key={piece}>{piece}</li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="product-detail-block">
-            <h2>Exact measurements</h2>
-            <dl className="product-measurements">
-              {listing.details.measurements.map((measurement) => (
-                <div key={measurement.label}>
-                  <dt>{measurement.label}</dt>
-                  <dd>{measurement.value}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="product-measurement-note">Compare these garment measurements with something you already own.</p>
-          </div>
-
-          <div className="product-detail-block">
-            <h2>Garment details</h2>
-            <dl className="product-facts">
-              <div>
-                <dt>Fabric</dt>
-                <dd>{listing.details.fabric}</dd>
-              </div>
-              {listing.details.lining && (
-                <div>
-                  <dt>Lining</dt>
-                  <dd>{listing.details.lining}</dd>
-                </div>
-              )}
-              {listing.details.closure && (
-                <div>
-                  <dt>Closure</dt>
-                  <dd>{listing.details.closure}</dd>
-                </div>
-              )}
-              <div>
-                <dt>Alterations</dt>
-                <dd>{listing.details.alterations}</dd>
-              </div>
-              <div>
-                <dt>Ships from</dt>
-                <dd>{listing.details.shipsFrom}</dd>
-              </div>
-              {listing.details.region && (
-                <div>
-                  <dt>Region or style</dt>
-                  <dd>{listing.details.region}</dd>
-                </div>
-              )}
-            </dl>
-          </div>
-
-          <div className="product-detail-block">
-            <h2>Style tags</h2>
-            <div className="product-detail-tags" aria-label="Occasions and techniques">
-              {[...listing.details.occasion, ...listing.details.technique].map((tag) => (
-                <span key={tag}>{tag}</span>
-              ))}
-            </div>
-          </div>
-
-          <div className="product-disclosure">
-            <h2>Seller disclosure</h2>
-            <p><strong>Provenance:</strong> {listing.details.provenance}</p>
-            <p><strong>Known flaws:</strong> {listing.details.flaws}</p>
-          </div>
-        </section>
-      )}
 
       <div className="product-seller-card">
         <div className="product-seller-top">

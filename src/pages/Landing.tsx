@@ -1,11 +1,11 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, IndianRupee, Truck, ShieldCheck, ShoppingBag, Tag, Recycle } from 'lucide-react'
-import { INDIAN_CATEGORIES } from '../data/taxonomy'
+import { FEATURED_CATEGORIES } from '../data/taxonomy'
 import { setPageMeta, setStructuredData } from '../lib/seo'
 import './landing.css'
 
-const HERO_TILES = ['Sarees', 'Lehengas', 'Sherwanis', 'Kurtas', 'Bridal', 'Designer']
+const HERO_TILES = ['Sarees', 'Lehengas', 'Suits', 'Sherwanis', 'Kidswear', 'Jewelry']
 
 export default function Landing() {
   useEffect(() => {
@@ -98,7 +98,7 @@ export default function Landing() {
             <h2 id="landing-cat-title">Every occasion, second-hand</h2>
           </div>
           <nav className="landing-cat-grid" aria-label="Shop by category">
-            {INDIAN_CATEGORIES.map((category) => (
+            {FEATURED_CATEGORIES.map((category) => (
               <Link key={category.slug} to={`/category/${category.slug}`} className="landing-cat-card">
                 <span className="landing-cat-label">{category.label}</span>
                 <span className="landing-cat-desc">{category.description}</span>

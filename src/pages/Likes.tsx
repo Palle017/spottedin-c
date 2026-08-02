@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { Heart } from 'lucide-react'
 import ProductCard from '../components/ProductCard'
-import { myListings, mySold, type Listing } from '../data/mock'
+import type { Listing } from '../data/listings'
 import { useListings } from '../lib/useListings'
 import { useAppState } from '../lib/appState'
 import './likes.css'
@@ -13,7 +13,7 @@ export default function Likes() {
 
   const likedListings = useMemo(() => {
     const byId = new Map<string, Listing>()
-    for (const l of [...listings, ...myListings, ...mySold]) byId.set(l.id, l)
+    for (const listing of listings) byId.set(listing.id, listing)
     return likedIds.map((id) => byId.get(id)).filter((l): l is Listing => !!l)
   }, [likedIds, listings])
 

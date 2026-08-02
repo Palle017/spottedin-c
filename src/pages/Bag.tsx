@@ -6,7 +6,7 @@ import { useAuth } from '../lib/auth'
 import { fetchPaymentConfig, startRazorpayPayment, PaymentError, type PaymentConfig } from '../lib/payments'
 import { useListing } from '../lib/useListings'
 import { sellerFor, sellerForListing, type Seller } from '../data/sellers'
-import type { Listing } from '../data/mock'
+import type { Listing } from '../data/listings'
 import BottomSheet from '../components/BottomSheet'
 import './bag.css'
 

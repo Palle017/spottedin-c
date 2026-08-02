@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowUpDown } from 'lucide-react'
-import type { Listing } from '../data/mock'
+import type { Listing } from '../data/listings'
 import { CONDITIONS } from '../data/sellers'
 import { applyFilters, type Filters, type Sort } from '../lib/filters'
 import Chip from './Chip'

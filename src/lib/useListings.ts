@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
-import { listings as mockListings, myListings, mySold, type Listing } from '../data/mock'
+import type { Listing } from '../data/listings'
 import { describeListing } from '../data/sellers'
 import { normalizeCategory } from '../data/taxonomy'
 import type { Profile } from './auth'
@@ -12,6 +12,7 @@ type SellerEmbed = { handle: string; name: string; bio: string | null; rating: n
 type ListingRow = {
   id: string
   title: string
+  description: string | null
   size: string | null
   price_inr: number
   category?: string | null
@@ -27,9 +28,7 @@ type ListingRow = {
 // connect listings to profiles — the direct seller_id one, and an indirect one
 // via a pre-existing `favorites` table — so PostgREST can't auto-disambiguate.
 const LISTING_COLUMNS =
-  'id,title,size,price_inr,category,likes,image_path,created_at,seller_id,seller:profiles!listings_seller_id_fkey(handle,name,bio,rating,sales),status'
-
-const USE_MOCK_DATA = import.meta.env.DEV || import.meta.env.VITE_SPOTTED_MOCK_DATA === 'true'
+  'id,title,description,size,price_inr,category,likes,image_path,created_at,seller_id,seller:profiles!listings_seller_id_fkey(handle,name,bio,rating,sales),status'
 
 function resolveImage(row: ListingRow): string {
   if (row.image_path) {
@@ -44,6 +43,7 @@ function mapRow(row: ListingRow): Listing {
   return {
     id: row.id,
     brand: row.title,
+    description: row.description ?? undefined,
     size: row.size ?? '',
     price: row.price_inr,
     category: row.category ? normalizeCategory(row.category) : 'other',
@@ -59,22 +59,11 @@ function mapRow(row: ListingRow): Listing {
   }
 }
 
-export function useListings(): { listings: Listing[]; loading: boolean; source: 'live' | 'mock' } {
-  const fallbackListings = USE_MOCK_DATA ? mockListings : []
-  const [listings, setListings] = useState<Listing[]>(fallbackListings)
+export function useListings(): { listings: Listing[]; loading: boolean } {
+  const [listings, setListings] = useState<Listing[]>([])
   const [loading, setLoading] = useState(true)
-  const [source, setSource] = useState<'live' | 'mock'>(
-    USE_MOCK_DATA ? 'mock' : 'live'
-  )
 
   useEffect(() => {
-    if (USE_MOCK_DATA) {
-      setListings(mockListings)
-      setSource('mock')
-      setLoading(false)
-      return
-    }
-
     let cancelled = false
 
     async function load() {
@@ -88,21 +77,18 @@ export function useListings(): { listings: Listing[]; loading: boolean; source: 
       if (cancelled) return
 
       if (error || !data || data.length === 0) {
-        setListings(fallbackListings)
-        setSource(USE_MOCK_DATA ? 'mock' : 'live')
+        setListings([])
         setLoading(false)
         return
       }
 
       setListings((data as unknown as ListingRow[]).map(mapRow))
-      setSource('live')
       setLoading(false)
     }
 
     load().catch(() => {
       if (cancelled) return
-      setListings(fallbackListings)
-      setSource(USE_MOCK_DATA ? 'mock' : 'live')
+      setListings([])
       setLoading(false)
     })
 
@@ -111,25 +97,14 @@ export function useListings(): { listings: Listing[]; loading: boolean; source: 
     }
   }, [])
 
-  return { listings, loading, source }
+  return { listings, loading }
 }
 
-// Keep the curated sample records addressable in every environment so shared review
-// links continue to render even while the main feed is backed by Supabase.
-const LOCAL_LISTINGS: Listing[] = [...mockListings, ...myListings, ...mySold]
-
 export function useListing(id: string): { listing: Listing | null; loading: boolean } {
-  const [listing, setListing] = useState<Listing | null>(() => LOCAL_LISTINGS.find((l) => l.id === id) ?? null)
-  const [loading, setLoading] = useState<boolean>(() => !LOCAL_LISTINGS.some((l) => l.id === id))
+  const [listing, setListing] = useState<Listing | null>(null)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const local = LOCAL_LISTINGS.find((l) => l.id === id) ?? null
-    if (local) {
-      setListing(local)
-      setLoading(false)
-      return
-    }
-
     let cancelled = false
     setLoading(true)
 

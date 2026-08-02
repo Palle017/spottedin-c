@@ -72,8 +72,3 @@
   color: var(--text-dim);
   text-decoration: line-through;
 }
-
-.product-card-price-local {
-  color: var(--text-dim);
-  font-size: 12px;
-}

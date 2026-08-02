@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Plus, Menu, Star, BarChart2, SlidersHorizontal, X } from 'lucide-react'
-import { listings as mockListings, myListings as mockMyListings, mySold as mockMySold, type Listing } from '../data/mock'
+import type { Listing } from '../data/listings'
 import { useListings, useMyListings } from '../lib/useListings'
 import { useAppState } from '../lib/appState'
 import { useAuth } from '../lib/auth'
@@ -79,12 +79,11 @@ export default function Profile() {
     }
   }, [profile])
 
-  // Resolution map for likes/purchases thumbnails — mirrors src/pages/Likes.tsx's
-  // pattern (live catalog + static mock fixtures), since order/like rows only carry
-  // a listingId, not a full snapshot.
+  // Resolution map for likes/purchases thumbnails. Order and like rows carry a
+  // listing ID, so the current live catalog provides the display details.
   const knownListings = useMemo(() => {
     const byId = new Map<string, Listing>()
-    for (const l of [...liveListings, ...mockListings, ...mockMyListings, ...mockMySold]) byId.set(l.id, l)
+    for (const listing of liveListings) byId.set(listing.id, listing)
     return byId
   }, [liveListings])
 

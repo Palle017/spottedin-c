@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import ProductCard from '../components/ProductCard'
-import { INDIAN_CATEGORIES, normalizeCategory } from '../data/taxonomy'
+import { DEPARTMENTS, categoryBySlug, listingMatchesCategory, normalizeCategory } from '../data/taxonomy'
 import { setPageMeta } from '../lib/seo'
 import { useListings } from '../lib/useListings'
 import './category.css'
@@ -10,12 +10,13 @@ import './category.css'
 export default function Category() {
   const { slug: routeSlug } = useParams<{ slug: string }>()
   const slug = normalizeCategory(routeSlug ?? '')
-  const category = INDIAN_CATEGORIES.find((item) => item.slug === slug)
+  const category = categoryBySlug(slug)
+  const department = category ? DEPARTMENTS.find((item) => item.slug === category.department) : undefined
   const { listings, loading } = useListings()
 
   const categoryListings = useMemo(() => {
     if (!category) return []
-    return listings.filter((listing) => normalizeCategory(listing.category ?? '') === category.slug)
+    return listings.filter((listing) => listingMatchesCategory(listing, category))
   }, [category, listings])
 
   useEffect(() => {
@@ -61,6 +62,8 @@ export default function Category() {
       <nav className="category-breadcrumbs" aria-label="Breadcrumb">
         <Link to="/home">Home</Link>
         <ChevronRight size={14} aria-hidden="true" />
+        {department && <span>{department.label}</span>}
+        {department && <ChevronRight size={14} aria-hidden="true" />}
         <span aria-current="page">{category.label}</span>
       </nav>
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Star } from 'lucide-react'
 import { sellers, sellerForListing } from '../data/sellers'
-import { myListings, type Listing } from '../data/mock'
+import type { Listing } from '../data/listings'
 import { useAppState } from '../lib/appState'
 import { useAuth } from '../lib/auth'
 import { useListings, useListingsBySeller, useProfileByHandle } from '../lib/useListings'
@@ -125,8 +125,7 @@ export default function Shop() {
   } else {
     const seller = fictionalSeller!
     const followerCount = seller.followers + (following ? 1 : 0)
-    sellerListings =
-      handle === 'manasa' ? myListings : liveListings.filter((l) => sellerForListing(l.id).handle === handle)
+    sellerListings = liveListings.filter((listing) => sellerForListing(listing.id).handle === handle)
 
     headerContent = (
       <header className="shop-header">

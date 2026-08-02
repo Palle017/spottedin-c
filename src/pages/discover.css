@@ -162,9 +162,30 @@
 
 .category-heading {
   margin-top: 24px;
-  margin-bottom: 4px;
+  margin-bottom: 18px;
   font-size: 22px;
   font-weight: 700;
+}
+
+.category-groups {
+  display: grid;
+  gap: 28px;
+}
+
+.category-group-heading {
+  margin-bottom: 10px;
+}
+
+.category-group-heading h3 {
+  font-size: 18px;
+  font-weight: 750;
+}
+
+.category-group-heading p {
+  margin-top: 4px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.4;
 }
 
 .category-list {

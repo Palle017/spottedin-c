@@ -1,5 +1,6 @@
-import type { Listing } from './mock'
-import { user } from './mock'
+import type { Listing } from './listings'
+
+const owner = { name: 'Manasa', handle: 'manasa' }
 
 export type Review = { reviewer: string; stars: number; ago: string; text: string }
 
@@ -21,8 +22,8 @@ export type Condition = (typeof CONDITIONS)[number]
 
 export const sellers: Seller[] = [
   {
-    handle: user.handle,
-    name: user.name,
+    handle: owner.handle,
+    name: owner.name,
     bio: 'Clearing out my closet — mostly denim and streetwear. Shipping availability varies by style.',
     avatar: 'https://picsum.photos/seed/spotted-seller-manasa/300/300',
     rating: 4.9,
@@ -100,7 +101,7 @@ export const sellers: Seller[] = [
   },
 ]
 
-const nonManasaSellers = sellers.filter((s) => s.handle !== user.handle)
+const nonManasaSellers = sellers.filter((s) => s.handle !== owner.handle)
 
 function hashString(s: string): number {
   let sum = 0
@@ -141,20 +142,13 @@ function slugify(s: string): string {
 }
 
 export function describeListing(listing: Listing): { text: string; hashtags: string[] } {
-  const condition = listing.details?.condition ?? conditionForListing(listing.id)
+  const condition = conditionForListing(listing.id)
   const text =
-    listing.details?.description ??
-    `${listing.brand} piece in size ${listing.size}, ${condition.toLowerCase()} condition. Grab it before it's gone!`
-  const detailTags = [
-    ...(listing.details?.technique ?? []),
-    ...(listing.details?.occasion ?? []),
-  ]
-    .map(slugify)
-    .filter(Boolean)
-    .slice(0, 2)
+    listing.description?.trim() ||
+    `${listing.brand} in size ${listing.size}, ${condition.toLowerCase()} condition. Ask the seller about fit, alterations and included pieces.`
   const hashtags = [
     slugify(listing.category ?? listing.brand),
-    ...detailTags,
+    `size${slugify(listing.size)}`,
     'prelovedindianwear',
   ].filter(Boolean)
   return { text, hashtags }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Heart } from 'lucide-react'
-import type { Listing } from '../data/mock'
+import type { Listing } from '../data/listings'
 import { useAppState } from '../lib/appState'
 import { listingPath } from '../lib/listingUrls'
 import './ProductCard.css'
@@ -15,7 +15,7 @@ function formatInr(value: number) {
 }
 
 export default function ProductCard({ listing }: ProductCardProps) {
-  const { id, brand, size, price, originalPrice, priceUsd, originalPriceUsd, likes, img } = listing
+  const { id, brand, size, price, originalPrice, likes, img } = listing
   const { toggleLike, isLiked, likeCountFor } = useAppState()
   const liked = isLiked(id)
   const [justLiked, setJustLiked] = useState(false)
@@ -23,7 +23,7 @@ export default function ProductCard({ listing }: ProductCardProps) {
   return (
     <Link to={listingPath(id, brand)} className="product-card">
       <div className="product-card-image-wrap">
-        <img src={img} alt={listing.details?.imageAlt ?? brand} loading="lazy" />
+        <img src={img} alt={brand} loading="lazy" />
         <button
           className={`product-card-like${justLiked ? ' heart-burst' : ''}`}
           aria-label="Like"
@@ -43,14 +43,9 @@ export default function ProductCard({ listing }: ProductCardProps) {
         <p className="product-card-brand">{brand}</p>
         <p className="product-card-size">{size}</p>
         <p className="product-card-price">
-          {priceUsd ? `$${priceUsd.toLocaleString('en-US')}` : formatInr(price)}
-          {(originalPriceUsd || originalPrice) && (
-            <span className="product-card-original">
-              {originalPriceUsd ? `$${originalPriceUsd.toLocaleString('en-US')}` : formatInr(originalPrice!)}
-            </span>
-          )}
+          {formatInr(price)}
+          {originalPrice && <span className="product-card-original">{formatInr(originalPrice)}</span>}
         </p>
-        {priceUsd && <p className="product-card-price-local">Approx. {formatInr(price)}</p>}
       </div>
     </Link>
   )

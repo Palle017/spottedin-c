@@ -1,4 +1,4 @@
-import type { Listing } from '../data/mock'
+import type { Listing } from '../data/listings'
 import { conditionForListing } from '../data/sellers'
 import { normalizeCategory } from '../data/taxonomy'
 

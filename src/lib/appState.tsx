@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from './supabase'
 import { useAuth } from './auth'
-import type { Listing } from '../data/mock'
+import type { Listing } from '../data/listings'
 import { sellerFor } from '../data/sellers'
 
 export type BagItem = { listingId: string; addedAt: number }

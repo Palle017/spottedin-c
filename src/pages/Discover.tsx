@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import SearchBar from '../components/SearchBar'
-import { INDIAN_CATEGORIES } from '../data/taxonomy'
+import { DEPARTMENTS, categoriesForDepartment } from '../data/taxonomy'
 import { useListings } from '../lib/useListings'
 import './discover.css'
 
@@ -77,8 +77,7 @@ export default function Discover() {
             <span className="outfit-pill-new">New</span>
           </div>
           <p className="outfit-card-body">
-            Get inspired by outfits styled by the Spotted community and shop the pieces
-            you love.
+            Explore current listings together, then open any piece for its seller, size and condition details.
           </p>
           <div className="outfit-collages">
             {outfitCollages.map((group, i) => (
@@ -95,12 +94,22 @@ export default function Discover() {
         </div>
 
         <h2 className="category-heading">Shop by category</h2>
-        <div className="category-list">
-          {INDIAN_CATEGORIES.map((category) => (
-            <Link className="category-row" key={category.slug} to={`/category/${category.slug}`}>
-              <span>{category.label}</span>
-              <ChevronRight size={20} />
-            </Link>
+        <div className="category-groups">
+          {DEPARTMENTS.map((department) => (
+            <section className="category-group" key={department.slug} aria-labelledby={`department-${department.slug}`}>
+              <div className="category-group-heading">
+                <h3 id={`department-${department.slug}`}>{department.label}</h3>
+                <p>{department.description}</p>
+              </div>
+              <div className="category-list">
+                {categoriesForDepartment(department.slug).map((category) => (
+                  <Link className="category-row" key={category.slug} to={`/category/${category.slug}`}>
+                    <span>{category.label}</span>
+                    <ChevronRight size={20} aria-hidden="true" />
+                  </Link>
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       </div>

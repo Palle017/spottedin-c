@@ -2,8 +2,8 @@ import { useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import SearchBar from '../components/SearchBar'
 import ProductCard from '../components/ProductCard'
-import type { Listing } from '../data/mock'
-import { INDIAN_CATEGORIES, normalizeCategory } from '../data/taxonomy'
+import type { Listing } from '../data/listings'
+import { FEATURED_CATEGORIES, listingMatchesCategory } from '../data/taxonomy'
 import { useListings } from '../lib/useListings'
 import { useAuth } from '../lib/auth'
 import { setPageMeta } from '../lib/seo'
@@ -57,11 +57,12 @@ export default function Home() {
   const picks = useMemo(() => computePicks(listings, prefs), [listings, prefs])
   const categoryCounts = useMemo(
     () =>
-      listings.reduce<Record<string, number>>((counts, listing) => {
-        const slug = normalizeCategory(listing.category ?? '')
-        if (slug) counts[slug] = (counts[slug] ?? 0) + 1
-        return counts
-      }, {}),
+      Object.fromEntries(
+        FEATURED_CATEGORIES.map((category) => [
+          category.slug,
+          listings.filter((listing) => listingMatchesCategory(listing, category)).length,
+        ]),
+      ) as Record<string, number>,
     [listings],
   )
 
@@ -115,7 +116,7 @@ export default function Home() {
           <h2 id="home-categories-title">Browse Indian fashion by category</h2>
         </div>
         <nav className="home-category-grid" aria-label="Indian clothing categories">
-          {INDIAN_CATEGORIES.map((category) => {
+          {FEATURED_CATEGORIES.map((category) => {
             const count = categoryCounts[category.slug] ?? 0
             return (
               <Link

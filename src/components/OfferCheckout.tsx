@@ -4,7 +4,7 @@ import { CheckCircle } from 'lucide-react'
 import { useAppState, type Offer, type Order } from '../lib/appState'
 import { useAuth } from '../lib/auth'
 import { fetchPaymentConfig, startRazorpayPayment, PaymentError, type PaymentConfig } from '../lib/payments'
-import type { Listing } from '../data/mock'
+import type { Listing } from '../data/listings'
 import BottomSheet from './BottomSheet'
 import './OfferCheckout.css'
 
