@@ -138,11 +138,11 @@ export default function Home() {
         <div className="home-promo-polaroid">
           <img
             className="home-promo-photo"
-            src="https://picsum.photos/seed/spotted-promo-polaroid/600/450"
-            alt=""
+            src="/images/catalog/paithani-purple.webp"
+            alt="Purple Paithani-style saree with magenta border and peacock pallu"
           />
-          <p className="home-promo-title">Free shipping on your first order</p>
-          <p className="home-promo-sub">No minimum spend. Ends Aug 5. T&amp;Cs apply</p>
+          <p className="home-promo-title">Shop the fit, not just the size</p>
+          <p className="home-promo-sub">Compare measurements, alterations and every included piece before you buy.</p>
         </div>
       </div>
 

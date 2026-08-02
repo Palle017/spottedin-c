@@ -141,8 +141,21 @@ function slugify(s: string): string {
 }
 
 export function describeListing(listing: Listing): { text: string; hashtags: string[] } {
-  const condition = conditionForListing(listing.id)
-  const text = `${listing.brand} piece in size ${listing.size}, ${condition.toLowerCase()} condition. Grab it before it's gone!`
-  const hashtags = [slugify(listing.brand), 'thrift', `size${slugify(listing.size)}`, 'spottedfinds']
+  const condition = listing.details?.condition ?? conditionForListing(listing.id)
+  const text =
+    listing.details?.description ??
+    `${listing.brand} piece in size ${listing.size}, ${condition.toLowerCase()} condition. Grab it before it's gone!`
+  const detailTags = [
+    ...(listing.details?.technique ?? []),
+    ...(listing.details?.occasion ?? []),
+  ]
+    .map(slugify)
+    .filter(Boolean)
+    .slice(0, 2)
+  const hashtags = [
+    slugify(listing.category ?? listing.brand),
+    ...detailTags,
+    'prelovedindianwear',
+  ].filter(Boolean)
   return { text, hashtags }
 }

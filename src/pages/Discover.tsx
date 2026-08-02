@@ -1,26 +1,40 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import SearchBar from '../components/SearchBar'
-import { listings } from '../data/mock'
+import { INDIAN_CATEGORIES } from '../data/taxonomy'
+import { useListings } from '../lib/useListings'
 import './discover.css'
 
 const heroSlides = [
-  { title: 'The Summer Edit', img: 'https://picsum.photos/seed/spotted-hero-1/600/800' },
-  { title: 'Campus Fits', img: 'https://picsum.photos/seed/spotted-hero-2/600/800' },
-  { title: 'Y2K Revival', img: 'https://picsum.photos/seed/spotted-hero-3/600/800' },
-]
-
-const categories = ['Men', 'Women', 'Kids', 'Everything else']
-
-const outfitCollages = [
-  listings.slice(0, 4),
-  listings.slice(4, 8),
-  listings.slice(8, 12),
+  {
+    title: 'Wedding Guest Ready',
+    subtitle: 'Lehengas, shararas and sarees worth wearing again',
+    img: '/images/catalog/banarasi-lehenga-navy.webp',
+    to: '/category/lehengas',
+  },
+  {
+    title: 'Heritage Sarees',
+    subtitle: 'Shop regional weaves with clearer seller disclosures',
+    img: '/images/catalog/kanjeevaram-ruby.webp',
+    to: '/category/sarees',
+  },
+  {
+    title: "Men's Occasionwear",
+    subtitle: 'Measured sherwanis and kurta sets already in the U.S.',
+    img: '/images/catalog/sherwani-forest.webp',
+    to: '/category/sherwanis',
+  },
 ]
 
 export default function Discover() {
   const [activeSlide, setActiveSlide] = useState(0)
   const trackRef = useRef<HTMLDivElement>(null)
+  const { listings } = useListings()
+  const outfitCollages = useMemo(
+    () => [listings.slice(0, 4), listings.slice(2, 6), listings.slice(4, 8)].filter((group) => group.length > 0),
+    [listings],
+  )
 
   function handleScroll() {
     const el = trackRef.current
@@ -37,13 +51,13 @@ export default function Discover() {
 
       <div className="hero-carousel" ref={trackRef} onScroll={handleScroll}>
         {heroSlides.map((slide) => (
-          <div className="hero-slide" key={slide.title}>
+          <Link className="hero-slide" key={slide.title} to={slide.to}>
             <img src={slide.img} alt={slide.title} />
             <div className="hero-slide-gradient" />
             <div className="hero-slide-overlay">
               <h2 className="hero-slide-title">{slide.title}</h2>
-              <p className="hero-slide-subtitle">Shop the edit</p>
-              <div className="hero-dots">
+              <p className="hero-slide-subtitle">{slide.subtitle}</p>
+              <div className="hero-dots" aria-hidden="true">
                 {heroSlides.map((_, i) => (
                   <span
                     key={i}
@@ -52,7 +66,7 @@ export default function Discover() {
                 ))}
               </div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
 
@@ -75,18 +89,18 @@ export default function Discover() {
               </div>
             ))}
           </div>
-          <button type="button" className="btn btn-outline outfit-browse-btn">
+          <Link to="/search" className="btn btn-outline outfit-browse-btn">
             Browse outfits
-          </button>
+          </Link>
         </div>
 
         <h2 className="category-heading">Shop by category</h2>
         <div className="category-list">
-          {categories.map((cat) => (
-            <button type="button" className="category-row" key={cat}>
-              <span>{cat}</span>
+          {INDIAN_CATEGORIES.map((category) => (
+            <Link className="category-row" key={category.slug} to={`/category/${category.slug}`}>
+              <span>{category.label}</span>
               <ChevronRight size={20} />
-            </button>
+            </Link>
           ))}
         </div>
       </div>

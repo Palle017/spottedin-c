@@ -44,6 +44,7 @@ export type AppStateContextValue = AppState & {
   isFollowing: (handle: string) => boolean
   hasPurchased: (listingId: string) => boolean
   placeOrder: (items: OrderItem[], snapshots: Record<string, { title: string; img: string; size: string }>) => Order | null
+  applyPaidOrder: (order: Order) => void
   sendMessage: (handle: string, text: string) => void
   makeOffer: (listing: Listing, amountInr: number) => void
   respondToOffer: (offer: Offer, action: 'accept' | 'decline') => void
@@ -373,6 +374,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     return order
   }
 
+  // Registers an order that the razorpay-order Edge Function already wrote
+  // server-side (orders, order_items, bag_items cleanup, listings sold) —
+  // local state only, no DB writes, unlike placeOrder's demo path.
+  function applyPaidOrder(order: Order) {
+    const ids = order.items.map((i) => i.listingId)
+    setState((prev) => ({
+      ...prev,
+      orders: [...prev.orders, order],
+      bag: prev.bag.filter((b) => !ids.includes(b.listingId)),
+    }))
+  }
+
   function hasPurchased(listingId: string): boolean {
     return state.orders.some((o) => o.items.some((i) => i.listingId === listingId))
   }
@@ -525,6 +538,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     isFollowing,
     hasPurchased,
     placeOrder,
+    applyPaidOrder,
     sendMessage,
     makeOffer,
     respondToOffer,

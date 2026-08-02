@@ -632,3 +632,40 @@ screen's behavior.
 | Agent | Owns |
 |---|---|
 | landing-auth | src/pages/Landing.tsx (new), src/pages/landing.css (new), src/lib/safeNext.ts (new), src/App.tsx, src/components/BottomNav.tsx, src/pages/Home.tsx, src/pages/Login.tsx, src/pages/Signup.tsx, src/pages/auth.css, src/lib/auth.tsx, src/lib/supabase.ts (`flowType` only), src/styles/global.css, README.md, CONTRACT.md, and the `/` → `/home` link repoints listed above |
+
+## Round 6 — Razorpay checkout (server-gated; demo remains the default)
+
+Supersedes Round 2's "checkout stays demo-mode" for the *live-gated* path only: demo
+checkout is still the shipped default and its UI/copy are unchanged until a human
+completes every activation step in `docs/launch/RAZORPAY.md`. Fail-closed: real-money
+mode requires server-side env gates (`RAZORPAY_ENABLED=true` + key id/secret as Edge
+Function secrets); the client only leaves demo mode when the `razorpay-order` function's
+`config` action explicitly reports `enabled: true`, and any error resolves to demo. No
+Razorpay secret exists in client code — only the public `keyId` reaches the browser, and
+the hosted checkout script (`checkout.razorpay.com/v1/checkout.js`) is loaded at runtime,
+not via npm (dependency list unchanged).
+
+Server side (Supabase Edge Functions, Deno — outside the Vite/tsc build):
+`supabase/functions/razorpay-order` (config / create / verify; amounts recomputed from DB
+rows in paise, HMAC signature verification, idempotent finalization) and
+`supabase/functions/razorpay-webhook` (deployed `--no-verify-jwt`; HMAC-authenticated;
+`payment.captured` / `payment.failed` / `refund.processed`; dedup ledger). Shared logic in
+`supabase/functions/_shared/razorpay.ts`. `supabase/round6-razorpay-checkout.sql` adds
+`payments` + `razorpay_webhook_events` (service-role-write-only) and
+`orders.payment_id` / `orders.payment_status` (`'demo'` default; **no client write grant**
+— a client cannot forge a paid order at the grant layer). Payment provider errors are
+surfaced to the user and never converted into orders.
+
+Client: `src/lib/payments.ts` (config probe, checkout script loader,
+`startRazorpayPayment` orchestration, typed `PaymentError`); `appState.tsx` adds
+`applyPaidOrder(order)` (local-state-only registration of a server-written order);
+`Bag.tsx` / `OfferCheckout.tsx` swap the demo button for "Pay ₹N" only when live, with a
+`role="alert"` error region. Paid confirmation copy says "₹N paid via Razorpay."; demo
+copy is untouched. `orders.total_inr` stays item-price-only; the charge is items + ₹49
+shipping (`payments.charged_inr`), matching the displayed Total.
+
+### File ownership — Round 6
+
+| Agent | Owns |
+|---|---|
+| payments | supabase/round6-razorpay-checkout.sql, supabase/functions/*, src/lib/payments.ts, src/lib/appState.tsx (`applyPaidOrder` only), src/pages/Bag.tsx, src/pages/bag.css, src/components/OfferCheckout.tsx, src/components/OfferCheckout.css, docs/launch/RAZORPAY.md, CONTRACT.md |

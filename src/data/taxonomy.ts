@@ -20,9 +20,9 @@ export const INDIAN_CATEGORIES: Category[] = [
   },
   {
     slug: 'salwar-and-anarkali',
-    label: 'Salwar & Anarkali',
-    queryHint: 'salwar,anarkali,kurtis',
-    description: 'Day and event-ready salwar and Anarkali sets.',
+    label: 'Sharara, Salwar & Anarkali',
+    queryHint: 'sharara,gharara,salwar,anarkali,kurtis',
+    description: 'Festive sharara and gharara sets alongside day and event-ready salwar and Anarkali styles.',
   },
   {
     slug: 'kurtas',

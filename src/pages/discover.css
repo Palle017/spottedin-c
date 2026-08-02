@@ -27,6 +27,7 @@
 
 .hero-slide {
   position: relative;
+  display: block;
   flex: 0 0 100%;
   scroll-snap-align: start;
   aspect-ratio: 3 / 4;
@@ -64,6 +65,9 @@
 }
 
 .hero-slide-subtitle {
+  max-width: 28rem;
+  margin-right: auto;
+  margin-left: auto;
   font-size: 15px;
   margin-top: 4px;
 }

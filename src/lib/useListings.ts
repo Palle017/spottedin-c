@@ -68,6 +68,13 @@ export function useListings(): { listings: Listing[]; loading: boolean; source: 
   )
 
   useEffect(() => {
+    if (USE_MOCK_DATA) {
+      setListings(mockListings)
+      setSource('mock')
+      setLoading(false)
+      return
+    }
+
     let cancelled = false
 
     async function load() {
@@ -94,8 +101,8 @@ export function useListings(): { listings: Listing[]; loading: boolean; source: 
 
     load().catch(() => {
       if (cancelled) return
-      setListings(mockListings)
-      setSource('mock')
+      setListings(fallbackListings)
+      setSource(USE_MOCK_DATA ? 'mock' : 'live')
       setLoading(false)
     })
 
@@ -107,7 +114,9 @@ export function useListings(): { listings: Listing[]; loading: boolean; source: 
   return { listings, loading, source }
 }
 
-const LOCAL_LISTINGS: Listing[] = USE_MOCK_DATA ? [...mockListings, ...myListings, ...mySold] : []
+// Keep the curated sample records addressable in every environment so shared review
+// links continue to render even while the main feed is backed by Supabase.
+const LOCAL_LISTINGS: Listing[] = [...mockListings, ...myListings, ...mySold]
 
 export function useListing(id: string): { listing: Listing | null; loading: boolean } {
   const [listing, setListing] = useState<Listing | null>(() => LOCAL_LISTINGS.find((l) => l.id === id) ?? null)

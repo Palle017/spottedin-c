@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { ChevronLeft, ShoppingBag, CheckCircle } from 'lucide-react'
 import { useAppState, type BagItem, type Order } from '../lib/appState'
 import { useAuth } from '../lib/auth'
+import { fetchPaymentConfig, startRazorpayPayment, PaymentError, type PaymentConfig } from '../lib/payments'
 import { useListing } from '../lib/useListings'
 import { sellerFor, sellerForListing, type Seller } from '../data/sellers'
 import type { Listing } from '../data/mock'
@@ -51,12 +52,32 @@ function BagRow({ listingId, onResolved }: BagRowProps) {
 export default function Bag() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { bag, placeOrder } = useAppState()
-  const { isAuthed, profile } = useAuth()
+  const { bag, placeOrder, applyPaidOrder } = useAppState()
+  const { isAuthed, profile, session } = useAuth()
 
   const [resolved, setResolved] = useState<Record<string, Listing | null>>({})
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null)
+  const [placedLive, setPlacedLive] = useState(false)
+  const [payConfig, setPayConfig] = useState<PaymentConfig | null>(null)
+  const [paying, setPaying] = useState(false)
+  const [payError, setPayError] = useState<string | null>(null)
+
+  // Demo is the default; live mode only after the Edge Function confirms the
+  // server-side Razorpay gate is open. Any error resolves to demo (fail closed).
+  useEffect(() => {
+    if (!checkoutOpen) return
+    let cancelled = false
+    fetchPaymentConfig().then((config) => {
+      if (!cancelled) setPayConfig(config)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [checkoutOpen])
+
+  const live = payConfig?.enabled === true
+  const checkingPay = payConfig === null
 
   useEffect(() => {
     if (searchParams.get('checkout') === '1' && bag.length > 0) {
@@ -102,6 +123,27 @@ export default function Bag() {
     }
   }
 
+  async function handlePayNow() {
+    setPaying(true)
+    setPayError(null)
+    try {
+      const paid = await startRazorpayPayment(
+        { context: 'bag', listingIds: bag.map((item) => item.listingId) },
+        { name: profile?.name, email: session?.user?.email }
+      )
+      const order: Order = { id: paid.code, uuid: paid.uuid, items: paid.items, totalInr: paid.totalInr, placedAt: paid.placedAt }
+      applyPaidOrder(order)
+      setPlacedLive(true)
+      setPlacedOrder(order)
+      setCheckoutOpen(false)
+    } catch (err) {
+      const e = err instanceof PaymentError ? err : new PaymentError('failed', 'Payment failed. You have not been charged.')
+      setPayError(e.message)
+    } finally {
+      setPaying(false)
+    }
+  }
+
   const showEmpty = bag.length === 0 && !checkoutOpen && !placedOrder
 
   return (
@@ -119,7 +161,11 @@ export default function Bag() {
           <CheckCircle size={64} className="bag-confirmation-icon" />
           <h2 className="bag-confirmation-title">Order placed!</h2>
           <p className="bag-confirmation-id">{placedOrder.id}</p>
-          <p className="bag-confirmation-copy">This is a demo — no payment was taken.</p>
+          <p className="bag-confirmation-copy">
+            {placedLive
+              ? formatInr(placedOrder.totalInr + SHIPPING_INR) + ' paid via Razorpay.'
+              : 'This is a demo — no payment was taken.'}
+          </p>
           <div className="bag-confirmation-actions">
             <Link to="/home" className="btn btn-primary">
               Keep browsing
@@ -194,8 +240,14 @@ export default function Bag() {
           <div className="bag-checkout-section">
             <p className="bag-checkout-label">Payment</p>
             <div className="bag-checkout-payment-row">
-              <span>Spotted Pay · demo mode</span>
-              <span className="bag-demo-badge">DEMO</span>
+              {live ? (
+                <span>Razorpay · UPI, cards, netbanking</span>
+              ) : (
+                <>
+                  <span>Spotted Pay · demo mode</span>
+                  <span className="bag-demo-badge">DEMO</span>
+                </>
+              )}
             </div>
           </div>
           <div className="bag-checkout-section bag-checkout-summary">
@@ -212,9 +264,20 @@ export default function Bag() {
               <span>{formatInr(total)}</span>
             </div>
           </div>
-          <button type="button" className="btn btn-primary bag-checkout-btn" onClick={handlePlaceOrder}>
-            Place order (demo)
-          </button>
+          {payError && (
+            <p className="bag-pay-error" role="alert">
+              {payError}
+            </p>
+          )}
+          {live ? (
+            <button type="button" className="btn btn-primary bag-checkout-btn" disabled={paying} onClick={handlePayNow}>
+              {paying ? 'Processing…' : `Pay ${formatInr(total)}`}
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary bag-checkout-btn" disabled={checkingPay} onClick={handlePlaceOrder}>
+              {checkingPay ? 'Checking payment options…' : 'Place order (demo)'}
+            </button>
+          )}
         </div>
       </BottomSheet>
     </div>

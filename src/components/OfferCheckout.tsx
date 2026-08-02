@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle } from 'lucide-react'
 import { useAppState, type Offer, type Order } from '../lib/appState'
 import { useAuth } from '../lib/auth'
+import { fetchPaymentConfig, startRazorpayPayment, PaymentError, type PaymentConfig } from '../lib/payments'
 import type { Listing } from '../data/mock'
 import BottomSheet from './BottomSheet'
 import './OfferCheckout.css'
@@ -18,13 +19,33 @@ type OfferCheckoutProps = {
 
 export default function OfferCheckout({ offer, listing, open, onClose }: OfferCheckoutProps) {
   const navigate = useNavigate()
-  const { placeOrder, sendMessage } = useAppState()
-  const { profile } = useAuth()
+  const { placeOrder, applyPaidOrder, sendMessage } = useAppState()
+  const { profile, session } = useAuth()
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null)
+  const [placedLive, setPlacedLive] = useState(false)
+  const [payConfig, setPayConfig] = useState<PaymentConfig | null>(null)
+  const [paying, setPaying] = useState(false)
+  const [payError, setPayError] = useState<string | null>(null)
   const amount = offer.amountInr.toLocaleString('en-IN')
   // Displayed Total is item price + shipping, matching Bag.tsx's checkout sheet
   // convention — only the persisted Order.totalInr (via placeOrder) is item-price-only.
   const displayTotal = (offer.amountInr + SHIPPING_INR).toLocaleString('en-IN')
+
+  // Demo is the default; live mode only after the Edge Function confirms the
+  // server-side Razorpay gate is open. Any error resolves to demo (fail closed).
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    fetchPaymentConfig().then((config) => {
+      if (!cancelled) setPayConfig(config)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [open])
+
+  const live = payConfig?.enabled === true
+  const checkingPay = payConfig === null
 
   function handlePlaceOrder() {
     const order = placeOrder(
@@ -40,6 +61,30 @@ export default function OfferCheckout({ offer, listing, open, onClose }: OfferCh
     }
   }
 
+  async function handlePayNow() {
+    setPaying(true)
+    setPayError(null)
+    try {
+      const paid = await startRazorpayPayment(
+        { context: 'offer', offerId: offer.id },
+        { name: profile?.name, email: session?.user?.email }
+      )
+      const order: Order = { id: paid.code, uuid: paid.uuid, items: paid.items, totalInr: paid.totalInr, placedAt: paid.placedAt }
+      applyPaidOrder(order)
+      sendMessage(
+        offer.peerHandle,
+        'Paid ₹' + offer.amountInr.toLocaleString('en-IN') + ' for order ' + order.id + ' via Razorpay.'
+      )
+      setPlacedLive(true)
+      setPlacedOrder(order)
+    } catch (err) {
+      const e = err instanceof PaymentError ? err : new PaymentError('failed', 'Payment failed. You have not been charged.')
+      setPayError(e.message)
+    } finally {
+      setPaying(false)
+    }
+  }
+
   function handleKeepBrowsing() {
     onClose()
     navigate('/home')
@@ -52,7 +97,9 @@ export default function OfferCheckout({ offer, listing, open, onClose }: OfferCh
           <CheckCircle size={64} className="offer-checkout-confirm-icon" />
           <h2 className="offer-checkout-confirm-title">Order placed!</h2>
           <p className="offer-checkout-confirm-id">{placedOrder.id}</p>
-          <p className="offer-checkout-confirm-copy">This is a demo — no payment was taken.</p>
+          <p className="offer-checkout-confirm-copy">
+            {placedLive ? '₹' + displayTotal + ' paid via Razorpay.' : 'This is a demo — no payment was taken.'}
+          </p>
           <div className="offer-checkout-confirm-actions">
             <button type="button" className="btn btn-primary" onClick={handleKeepBrowsing}>
               Keep browsing
@@ -71,8 +118,14 @@ export default function OfferCheckout({ offer, listing, open, onClose }: OfferCh
           <div className="offer-checkout-section">
             <p className="offer-checkout-label">Payment</p>
             <div className="offer-checkout-payment-row">
-              <span>Spotted Pay · demo mode</span>
-              <span className="offer-checkout-demo-badge">DEMO</span>
+              {live ? (
+                <span>Razorpay · UPI, cards, netbanking</span>
+              ) : (
+                <>
+                  <span>Spotted Pay · demo mode</span>
+                  <span className="offer-checkout-demo-badge">DEMO</span>
+                </>
+              )}
             </div>
           </div>
           <div className="offer-checkout-section offer-checkout-summary">
@@ -89,9 +142,25 @@ export default function OfferCheckout({ offer, listing, open, onClose }: OfferCh
               <span>₹{displayTotal}</span>
             </div>
           </div>
-          <button type="button" className="btn btn-primary offer-checkout-place-btn" onClick={handlePlaceOrder}>
-            Place order (demo)
-          </button>
+          {payError && (
+            <p className="offer-checkout-pay-error" role="alert">
+              {payError}
+            </p>
+          )}
+          {live ? (
+            <button type="button" className="btn btn-primary offer-checkout-place-btn" disabled={paying} onClick={handlePayNow}>
+              {paying ? 'Processing…' : `Pay ₹${displayTotal}`}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-primary offer-checkout-place-btn"
+              disabled={checkingPay}
+              onClick={handlePlaceOrder}
+            >
+              {checkingPay ? 'Checking payment options…' : 'Place order (demo)'}
+            </button>
+          )}
         </div>
       )}
     </BottomSheet>

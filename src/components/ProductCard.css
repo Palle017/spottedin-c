@@ -47,8 +47,14 @@
 }
 
 .product-card-brand {
+  display: -webkit-box;
+  min-height: 2.8em;
+  overflow: hidden;
   font-weight: 400;
+  line-height: 1.4;
   color: var(--text);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .product-card-size {
@@ -65,4 +71,9 @@
   font-weight: 400;
   color: var(--text-dim);
   text-decoration: line-through;
+}
+
+.product-card-price-local {
+  color: var(--text-dim);
+  font-size: 12px;
 }

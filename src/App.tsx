@@ -24,6 +24,7 @@ import Login from './pages/Login'
 import Signup from './pages/Signup'
 import SellNew from './pages/SellNew'
 import Category from './pages/Category'
+import Samples from './pages/Samples'
 import { setPageIndexing } from './lib/seo'
 
 function RouteIndexingPolicy() {
@@ -66,9 +67,10 @@ function OAuthReturn() {
 
 function AppShell() {
   const location = useLocation()
-  // The sign-in gate and the marketing page both own the full viewport and carry their
-  // own navigation, so the app chrome stays off.
-  const isFullBleed = location.pathname === '/' || location.pathname === '/about'
+  // The sign-in gate, marketing page and responsive sample catalog own the full
+  // viewport rather than the marketplace's mobile-width column.
+  const isFullBleed =
+    location.pathname === '/' || location.pathname === '/about' || location.pathname === '/samples'
   const hideNav =
     isFullBleed ||
     location.pathname === '/login' ||
@@ -114,6 +116,7 @@ function AppShell() {
         <Route path="/shop/:handle" element={<Shop />} />
         <Route path="/search" element={<Search />} />
         <Route path="/category/:slug" element={<Category />} />
+        <Route path="/samples" element={<Samples />} />
         <Route path="/likes" element={<Likes />} />
         <Route path="/bag" element={<Bag />} />
         <Route path="/inbox/t/:handle" element={<Thread />} />
