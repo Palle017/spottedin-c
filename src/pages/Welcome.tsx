@@ -34,7 +34,9 @@ export default function Welcome() {
     setPending(provider)
     // Survives the full-page OAuth round-trip; OAuthReturn in App.tsx consumes it.
     sessionStorage.setItem('spotted_oauth_next', NEXT)
-    const redirectTo = window.location.origin + window.location.pathname
+    // Pinned to canonical origin so Supabase always matches its allow-list.
+    // Dynamic redirectTo breaks OAuth when apex vs www produce different origins.
+    const redirectTo = 'https://spottedin.co'
     const { error: oauthError } = await signInWithOAuth(provider, { redirectTo })
     if (oauthError) {
       sessionStorage.removeItem('spotted_oauth_next')
