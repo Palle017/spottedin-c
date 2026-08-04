@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth, type OAuthProvider } from '../lib/auth'
 import { GoogleMark, FacebookMark } from '../components/OAuthMarks'
-import { setPageMeta, setStructuredData } from '../lib/seo'
+import { setPageMeta, setStructuredData, SITE_ORIGIN } from '../lib/seo'
 import './welcome.css'
 
 const NEXT = '/home'
@@ -24,7 +24,7 @@ export default function Welcome() {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
       name: 'Spotted',
-      url: 'https://spottedin.co/',
+      url: 'https://www.spottedin.co/',
       description: 'Resale marketplace for pre-owned Indian fashion.',
     })
   }, [])
@@ -36,7 +36,7 @@ export default function Welcome() {
     sessionStorage.setItem('spotted_oauth_next', NEXT)
     // Pinned to canonical origin so Supabase always matches its allow-list.
     // Dynamic redirectTo breaks OAuth when apex vs www produce different origins.
-    const redirectTo = 'https://spottedin.co'
+    const redirectTo = SITE_ORIGIN
     const { error: oauthError } = await signInWithOAuth(provider, { redirectTo })
     if (oauthError) {
       sessionStorage.removeItem('spotted_oauth_next')

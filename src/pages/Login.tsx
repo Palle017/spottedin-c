@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth, type OAuthProvider } from '../lib/auth'
 import { GoogleMark, FacebookMark } from '../components/OAuthMarks'
 import { safeNext } from '../lib/safeNext'
+import { SITE_ORIGIN } from '../lib/seo'
 import './auth.css'
 
 type Pending = null | 'email' | OAuthProvider
@@ -29,6 +30,9 @@ export default function Login() {
       setError(signInError)
       return
     }
+    // Clear stale OAuth target so an abandoned Google sign-in can't hijack
+    // this email sign-in's redirect (see OAuthReturn in App.tsx).
+    sessionStorage.removeItem('spotted_oauth_next')
     navigate(next)
   }
 
@@ -37,7 +41,7 @@ export default function Login() {
     setPending(provider)
     // Survives the full-page OAuth round-trip; OAuthReturn in App.tsx consumes it.
     sessionStorage.setItem('spotted_oauth_next', next)
-    const redirectTo = window.location.origin + window.location.pathname
+    const redirectTo = SITE_ORIGIN
     const { error: oauthError } = await signInWithOAuth(provider, { redirectTo })
     if (oauthError) {
       sessionStorage.removeItem('spotted_oauth_next')

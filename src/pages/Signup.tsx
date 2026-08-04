@@ -55,6 +55,9 @@ export default function Signup() {
   useEffect(() => {
     if (phase !== 'checking') return
     if (session) {
+      // Clear stale OAuth target (same race condition as Login.tsx — OAuthReturn
+      // in App.tsx would hijack this signup's redirect).
+      sessionStorage.removeItem('spotted_oauth_next')
       navigate(next)
       return
     }

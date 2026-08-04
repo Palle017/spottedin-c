@@ -8,7 +8,7 @@ type CanonicalMeta = {
   canonical?: string
 }
 
-const SITE_ORIGIN = 'https://spottedin.co'
+export const SITE_ORIGIN = 'https://www.spottedin.co'
 const META_ID = 'spotted-seo-meta'
 const SCRIPT_ID = 'spotted-jsonld'
 

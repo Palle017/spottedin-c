@@ -4,14 +4,9 @@
   <meta charset="utf-8" />
   <title>Spotted</title>
   <script>
-    // GH Pages SPA redirect: preserves query + hash so HashRouter sees the path.
-    // sessionStorage survives the redirect so the app can recover the intended route.
+    // GH Pages SPA fallback: preserves query + hash so HashRouter sees the path.
     var q = window.location.search;
     var h = window.location.hash;
-    var path = window.location.pathname;
-    if (path !== '/') {
-      sessionStorage.setItem('spotted_404_path', path);
-    }
     window.location.replace('/' + q + h);
   </script>
 </head>
