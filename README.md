@@ -63,3 +63,10 @@ The client (`src/lib/supabase.ts`) reads `VITE_SUPABASE_URL` and
 `VITE_SUPABASE_ANON_KEY` from the environment, falling back to the staging project's
 public URL and anon key if unset. To point at a different project, set both in a
 local `.env` file — Vite picks up `VITE_`-prefixed vars automatically.
+
+## History
+
+Spotted was previously spread across four repos. As of 2026-08-13 this repo is the only
+active one; `spottedin`, `spottedin-b`, and `maanster-market` are archived on GitHub.
+Design plans, the price-drop engine, and auth/commerce notes worth keeping were copied
+into [docs/salvage/](docs/salvage/README.md), which records what came from where.
